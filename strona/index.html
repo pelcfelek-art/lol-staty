@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nasze konta w LoL-u</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2310262b'/%3E%3Cpath d='M3 9h6v4H3z' fill='%233f97ea'/%3E%3Cpath d='M10 9h3v4h-3z' fill='%23ef6159'/%3E%3Cpath d='M3 3h10v4H3z' fill='%23f3ecda'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@400..900,0..100,0..100&display=swap">
+<link rel="stylesheet" href="styl.css">
+</head>
+<body>
+
+<header class="gora">
+  <a class="znak" href="./">Nasze konta</a>
+  <span id="stan" role="status"></span>
+  <!-- tylko lokalnie -->
+  <button id="b-odswiez" class="cichy">Odśwież</button>
+  <button id="b-ustawienia" class="cichy">Konta i klucz</button>
+  <!-- /tylko lokalnie -->
+</header>
+
+<div id="alert" class="alert" hidden></div>
+
+<section class="hero">
+  <img id="splash" alt="" hidden>
+  <div class="hero-tekst">
+    <h1 id="tytul">Wczytuję gry</h1>
+    <div id="wynik" hidden>
+      <div id="pasek" class="pasek duzy"></div>
+      <dl id="liczby"></dl>
+      <p id="zrodlo" class="drobne"></p>
+    </div>
+    <div id="start" hidden></div>
+  </div>
+</section>
+
+<main id="tresc" hidden>
+  <section class="filtry" aria-label="Filtry">
+    <div id="f-konta" class="zetony" role="group" aria-label="Konta"></div>
+    <label>Tryb
+      <select id="f-kolejka"></select>
+    </label>
+    <label>Okres
+      <select id="f-okres">
+        <option value="0">Wszystkie pobrane</option>
+        <option value="7">Ostatnie 7 dni</option>
+        <option value="30">Ostatnie 30 dni</option>
+        <option value="90">Ostatnie 90 dni</option>
+      </select>
+    </label>
+  </section>
+
+  <section>
+    <h2>Konta</h2>
+    <table class="stack" id="t-konta">
+      <thead><tr>
+        <th>Konto</th>
+        <th><button data-sort="ranga">Ranga</button></th>
+        <th><button data-sort="gry">Bilans</button></th>
+        <th class="l"><button data-sort="wr">Winrate</button></th>
+        <th class="l"><button data-sort="kda">KDA</button></th>
+        <th>Najczęściej gra</th>
+        <th>Ostatnie 10 gier</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section>
+    <div class="naglowek">
+      <h2>Postacie</h2>
+      <input id="szukaj" type="search" placeholder="Szukaj postaci" aria-label="Szukaj postaci" autocomplete="off">
+    </div>
+    <table class="stack" id="t-postacie">
+      <thead><tr>
+        <th>Postać</th>
+        <th><button data-sort="gry">Bilans</button></th>
+        <th class="l"><button data-sort="wr">Winrate</button></th>
+        <th class="l"><button data-sort="kda">KDA</button></th>
+        <th class="l"><button data-sort="cs">CS/min</button></th>
+        <th>Kto nią gra</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="postacie-uwaga" class="drobne"></p>
+    <button id="b-postacie" hidden></button>
+  </section>
+
+  <section id="s-duety">
+    <h2>Kiedy gracie razem</h2>
+    <table class="stack" id="t-duety">
+      <thead><tr>
+        <th>Kto z kim</th>
+        <th>Bilans</th>
+        <th class="l">Winrate</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Ostatnie gry</h2>
+    <table class="stack" id="t-gry">
+      <thead><tr>
+        <th>Wynik</th>
+        <th>Postać</th>
+        <th>Konto</th>
+        <th>Tryb</th>
+        <th class="l">K / D / A</th>
+        <th class="l">CS</th>
+        <th class="l">Czas</th>
+        <th class="l">Kiedy</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+    <button id="b-gry" hidden>Pokaż więcej</button>
+  </section>
+</main>
+
+<footer>
+  <p>Strona nie jest wspierana przez Riot Games i nie wyraża poglądów Riot Games ani osób związanych z tworzeniem League of Legends. League of Legends i Riot Games są znakami towarowymi Riot Games, Inc.</p>
+</footer>
+
+<!-- tylko lokalnie -->
+<dialog id="ustawienia" aria-labelledby="u-tytul">
+  <div class="naglowek">
+    <h2 id="u-tytul">Konta i klucz</h2>
+    <button id="b-zamknij" class="cichy">Zamknij</button>
+  </div>
+  <div id="u-miejsce">
+    <div id="formy">
+      <form id="form-klucz">
+        <label for="i-klucz">Klucz Riot API</label>
+        <div class="pole">
+          <input id="i-klucz" type="password" placeholder="RGAPI-..." autocomplete="off" spellcheck="false" required>
+          <button>Zapisz klucz</button>
+        </div>
+        <p class="drobne">Zaloguj się na <a href="https://developer.riotgames.com/" target="_blank" rel="noopener">developer.riotgames.com</a> i skopiuj „Development API Key”. Działa 24 godziny. Klucz bez codziennej wymiany dostaniesz tam przez „Register Product”, opcja „Personal API Key”.</p>
+        <p class="odp" role="alert"></p>
+      </form>
+      <form id="form-konto">
+        <label for="i-konto">Riot ID</label>
+        <div class="pole">
+          <input id="i-konto" placeholder="Nick#EUNE" autocomplete="off" spellcheck="false" required>
+          <select id="i-serwer" aria-label="Serwer">
+            <option value="">Wykryj serwer</option>
+            <option value="eun1">EUNE</option>
+            <option value="euw1">EUW</option>
+            <option value="na1">NA</option>
+            <option value="tr1">TR</option>
+            <option value="ru">RU</option>
+            <option value="me1">ME</option>
+            <option value="kr">KR</option>
+            <option value="jp1">JP</option>
+            <option value="br1">BR</option>
+            <option value="la1">LAN</option>
+            <option value="la2">LAS</option>
+            <option value="oc1">OCE</option>
+            <option value="sg2">SEA</option>
+            <option value="tw2">TW</option>
+            <option value="vn2">VN</option>
+          </select>
+          <button>Dodaj konto</button>
+        </div>
+        <p class="odp" role="alert"></p>
+      </form>
+      <div id="czekajace" hidden>
+        <p>Te konta czekają na klucz i dodadzą się same:</p>
+        <ul id="lista-czeka" class="lista"></ul>
+      </div>
+    </div>
+  </div>
+  <ul id="lista-kont" class="lista"></ul>
+</dialog>
+<!-- /tylko lokalnie -->
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

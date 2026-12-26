@@ -1,0 +1,49 @@
+name: Strona
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: strona
+
+jobs:
+  strona:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: github-pages
+      url: ${{ steps.wrzuc.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Dociągnij nowe gry
+        run: python3 aktualizuj.py
+        env:
+          RIOT_KLUCZ: ${{ secrets.RIOT_KLUCZ }}
+
+      - name: Zapisz gry w repozytorium
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dane.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Nowe gry"
+            git pull --rebase
+            git push
+          fi
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - id: wrzuc
+        uses: actions/deploy-pages@v5
