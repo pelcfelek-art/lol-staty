@@ -1,10 +1,11 @@
-{"odswiezone":1798324641339,
+{"odswiezone":1798326897177,
 "pominiete":[],
 "konta":[
 {"id":1,"nazwa":"catch the barrel","tag":"BOOM","serwer":"eun1","ikona":3582,"poziom":221,"rangi":[{"kolejka":"RANKED_FLEX_SR","tier":"SILVER","dywizja":"IV","lp":6,"w":32,"l":21},{"kolejka":"RANKED_PREMADE_5x5","tier":"BRONZE","dywizja":"IV","lp":90,"w":3,"l":3},{"kolejka":"RANKED_SOLO_5x5","tier":"GOLD","dywizja":"IV","lp":0,"w":335,"l":342}],"ileGier":400,"puuid":"BNGGJvkvQIxh8_KGY3eMCqCS4k_l12oXvH86kqmJEjJ99xmv09CFGswOEuf9kFeNKzJr6tNEIfDYZw","wpis":"catch the barrel#BOOM"},
-{"id":2,"nazwa":"unbeatable","tag":"LMAO","serwer":"euw1","ikona":6220,"poziom":162,"rangi":[{"kolejka":"RANKED_SOLO_5x5","tier":"EMERALD","dywizja":"III","lp":43,"w":322,"l":314}],"ileGier":400,"puuid":"tbSZ4-fOSBVCYNi_7ox2EYiH7s6CXPQDeO572O8ZUrSSmvabInV8NDRPYoPCeDyIPCas-OwNK2RvXA","wpis":"unbeatable#LMAO"}
+{"id":2,"nazwa":"unbeatable","tag":"LMAO","serwer":"euw1","ikona":6220,"poziom":162,"rangi":[{"kolejka":"RANKED_SOLO_5x5","tier":"EMERALD","dywizja":"III","lp":22,"w":322,"l":315}],"ileGier":400,"puuid":"tbSZ4-fOSBVCYNi_7ox2EYiH7s6CXPQDeO572O8ZUrSSmvabInV8NDRPYoPCeDyIPCas-OwNK2RvXA","wpis":"unbeatable#LMAO"}
 ],
 "gry":[
+[2,"EUW1_8088695649",420,1798325099015,1467,107,0,0,1,8,1,125,100,"JUNGLE",1],
 [1,"EUN1_4045088566",420,1798322364958,1950,41,0,0,7,7,9,171,100,"TOP",1],
 [1,"EUN1_4045071229",420,1798319976137,1975,41,1,0,2,4,14,177,100,"TOP",1],
 [1,"EUN1_4045047332",420,1798317755199,1933,238,0,0,13,8,1,200,200,"MIDDLE",1],
