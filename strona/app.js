@@ -349,28 +349,47 @@ function rysujDuety(gry) {
     <span class="duza">${procent(s.wr)}</span>${pasek(s)}</li>`).join('');
 }
 
-function rysujGry(gry) {
-  const dni = grupuj(gry, (g) => dzien(g.start));
-  let zostalo = S.ileGier, html = '';
-  for (const [nazwa, zDnia] of dni) {
+/** Gry podzielone na dni, najwyżej `ile` sztuk. */
+function dniGier(gry, ile, wiersz) {
+  let zostalo = ile, html = '';
+  for (const [nazwa, zDnia] of grupuj(gry, (g) => dzien(g.start))) {
     if (zostalo <= 0) break;
-    const s = podsumuj(zDnia);
-    html += `<div class="dzien"><h3>${nazwa}</h3><span>${wl(s)}</span></div>${zDnia.slice(0, zostalo).map((g) => {
-      const [c, , o] = znak(g);
-      return `<article class="gra ${c}">
-        ${ikonaPostaci(g.postac)}
-        <div class="wynik"><b>${o}</b><small>${NAZWA_KOLEJKI[g.kolejka] || 'Inny tryb'}</small></div>
-        <div class="gdzie"><b>${esc(postac(g.postac).nazwa)}</b><small>${esc(konto(g.konto)?.nazwa || '')}</small></div>
-        <div class="ile"><span class="kda">${g.k} / ${g.d} / ${g.a}</span><small>KDA ${liczba((g.k + g.a) / Math.max(1, g.d), 2)}</small></div>
-        <div class="cs r"><b>${g.cs}</b><small>CS</small></div>
-        <div class="czas r"><b>${Math.floor(g.czas / 60)}:${String(g.czas % 60).padStart(2, '0')}</b><small>czas</small></div>
-        <div class="godz r">${godzina(g.start)}</div>
-      </article>`;
-    }).join('')}`;
+    html += `<div class="dzien"><h3>${nazwa}</h3><span>${wl(podsumuj(zDnia))}</span></div>${zDnia.slice(0, zostalo).map(wiersz).join('')}`;
     zostalo -= zDnia.length;
   }
-  $('#gry').innerHTML = html || '<p class="pusto">Brak gier przy tych filtrach.</p>';
-  $('#b-gry').hidden = gry.length <= S.ileGier;
+  return html || '<p class="pusto">Brak gier przy tych filtrach.</p>';
+}
+
+function wierszGry(g, zNazwaKonta) {
+  const [c, , o] = znak(g), tryb = NAZWA_KOLEJKI[g.kolejka] || 'Inny tryb', nazwa = esc(postac(g.postac).nazwa);
+  return `<article class="gra ${c}">
+    ${ikonaPostaci(g.postac)}
+    ${zNazwaKonta
+      ? `<div class="wynik"><b>${o}</b><small>${tryb}</small></div><div class="gdzie"><b>${nazwa}</b><small>${esc(konto(g.konto)?.nazwa || '')}</small></div>`
+      : `<div class="wynik"><b>${nazwa}</b><small>${o}<span class="tryb">, ${tryb}</span></small></div>`}
+    <div class="ile"><span class="kda">${g.k} / ${g.d} / ${g.a}</span><small>KDA ${liczba((g.k + g.a) / Math.max(1, g.d), 2)}</small></div>
+    <div class="cs r"><b>${g.cs}</b><small>CS</small></div>
+    <div class="czas r"><b>${Math.floor(g.czas / 60)}:${String(g.czas % 60).padStart(2, '0')}</b><small>czas</small></div>
+    <div class="godz r">${godzina(g.start)}</div>
+  </article>`;
+}
+
+/** Przy kilku osobach każda ma własną kolumnę, w tej samej kolejności co karty graczy. */
+function rysujGry(gry) {
+  const osoby = S.konta.filter((k) => !S.fKonta.size || S.fKonta.has(k.id));
+  const kolumny = osoby.length > 1;
+  $('#gry').classList.toggle('kolumny', kolumny);
+  if (!kolumny) {
+    $('#gry').innerHTML = dniGier(gry, S.ileGier, (g) => wierszGry(g, true));
+    $('#b-gry').hidden = gry.length <= S.ileGier;
+    return;
+  }
+  const poKoncie = grupuj(gry, (g) => g.konto), ile = Math.ceil(S.ileGier / 2);
+  $('#gry').innerHTML = osoby.map((k) => `<div class="kolumna">
+    <div class="osoba">${ikonaKonta(k)}<h3>${esc(k.nazwa)}</h3></div>
+    ${dniGier(poKoncie.get(k.id) || [], ile, (g) => wierszGry(g, false))}
+  </div>`).join('');
+  $('#b-gry').hidden = osoby.every((k) => (poKoncie.get(k.id) || []).length <= ile);
 }
 
 function rysujListeKont() {
