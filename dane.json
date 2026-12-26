@@ -1,10 +1,13 @@
-{"odswiezone":1798312571119,
+{"odswiezone":1798317506537,
 "pominiete":[],
 "konta":[
-{"id":1,"nazwa":"catch the barrel","tag":"BOOM","serwer":"eun1","ikona":3582,"poziom":221,"rangi":[{"kolejka":"RANKED_FLEX_SR","tier":"SILVER","dywizja":"IV","lp":6,"w":32,"l":21},{"kolejka":"RANKED_PREMADE_5x5","tier":"BRONZE","dywizja":"IV","lp":90,"w":3,"l":3},{"kolejka":"RANKED_SOLO_5x5","tier":"GOLD","dywizja":"IV","lp":71,"w":334,"l":338}],"ileGier":400,"puuid":"BNGGJvkvQIxh8_KGY3eMCqCS4k_l12oXvH86kqmJEjJ99xmv09CFGswOEuf9kFeNKzJr6tNEIfDYZw","wpis":"catch the barrel#BOOM"},
-{"id":2,"nazwa":"unbeatable","tag":"LMAO","serwer":"euw1","ikona":6220,"poziom":162,"rangi":[{"kolejka":"RANKED_SOLO_5x5","tier":"EMERALD","dywizja":"III","lp":85,"w":322,"l":312}],"ileGier":400,"puuid":"tbSZ4-fOSBVCYNi_7ox2EYiH7s6CXPQDeO572O8ZUrSSmvabInV8NDRPYoPCeDyIPCas-OwNK2RvXA","wpis":"unbeatable#LMAO"}
+{"id":1,"nazwa":"catch the barrel","tag":"BOOM","serwer":"eun1","ikona":3582,"poziom":221,"rangi":[{"kolejka":"RANKED_FLEX_SR","tier":"SILVER","dywizja":"IV","lp":6,"w":32,"l":21},{"kolejka":"RANKED_PREMADE_5x5","tier":"BRONZE","dywizja":"IV","lp":90,"w":3,"l":3},{"kolejka":"RANKED_SOLO_5x5","tier":"GOLD","dywizja":"IV","lp":24,"w":334,"l":340}],"ileGier":400,"puuid":"BNGGJvkvQIxh8_KGY3eMCqCS4k_l12oXvH86kqmJEjJ99xmv09CFGswOEuf9kFeNKzJr6tNEIfDYZw","wpis":"catch the barrel#BOOM"},
+{"id":2,"nazwa":"unbeatable","tag":"LMAO","serwer":"euw1","ikona":6220,"poziom":162,"rangi":[{"kolejka":"RANKED_SOLO_5x5","tier":"EMERALD","dywizja":"III","lp":64,"w":322,"l":313}],"ileGier":400,"puuid":"tbSZ4-fOSBVCYNi_7ox2EYiH7s6CXPQDeO572O8ZUrSSmvabInV8NDRPYoPCeDyIPCas-OwNK2RvXA","wpis":"unbeatable#LMAO"}
 ],
 "gry":[
+[1,"EUN1_4045022575",420,1798314986118,2444,41,0,0,15,8,9,203,100,"TOP",1],
+[2,"EUW1_8088434998",420,1798313042921,2440,107,0,0,18,11,5,285,100,"JUNGLE",1],
+[1,"EUN1_4045001854",420,1798312893845,1888,41,0,0,6,9,5,177,100,"TOP",1],
 [2,"EUW1_8088397684",420,1798310562896,1585,107,1,0,10,5,11,176,100,"JUNGLE",1],
 [2,"EUW1_8088348011",420,1798308010678,1742,107,1,0,13,4,4,204,200,"JUNGLE",1],
 [1,"EUN1_4044958783",420,1798307401663,1886,41,0,0,7,6,2,225,100,"TOP",1],
