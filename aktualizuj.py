@@ -22,9 +22,6 @@ DOBA = 24 * 60 * 60 * 1000
 os.environ["LOL_DANE"] = tempfile.mkdtemp(prefix="lol-")
 import serwer  # noqa: E402
 
-# Starsze mecze uzupełniamy partiami, żeby nowe gry nie czekały na koniec.
-serwer.ILE_SZCZEGOLOW = 250
-
 
 def wczytaj():
     if not PLIK_DANYCH.exists():
@@ -72,7 +69,7 @@ def do_bazy(dane, wpisy):
         ids = {k["id"] for k in zostaja}
         b.executemany(
             f"INSERT INTO gry VALUES ({','.join('?' * 14)})",
-            [g for g in dane["gry"] if g[0] in ids],
+            [g[:14] for g in dane["gry"] if g[0] in ids],
         )
         b.executemany("INSERT INTO pominiete VALUES (?)", [(m,) for m in dane["pominiete"]])
         for mecz in {g[1] for g in dane["gry"] if g[0] in ids}:

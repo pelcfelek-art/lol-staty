@@ -26,7 +26,7 @@ const SERWER = {
 const TIERY = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
 const TIER_PL = ['Żelazo', 'Brąz', 'Srebro', 'Złoto', 'Platyna', 'Szmaragd', 'Diament', 'Mistrz', 'Arcymistrz', 'Pretendent'];
 const DYWIZJE = ['IV', 'III', 'II', 'I'];
-const POLA = ['konto', 'mecz', 'kolejka', 'start', 'czas', 'postac', 'wygrana', 'remake', 'k', 'd', 'a', 'cs', 'druzyna', 'pozycja'];
+const POLA = ['konto', 'mecz', 'kolejka', 'start', 'czas', 'postac', 'wygrana', 'remake', 'k', 'd', 'a', 'cs', 'druzyna', 'pozycja', 'caly'];
 const MIN_GIER_WR = 5;
 /** Podgląd całego meczu działa tam, gdzie są pobrane mecze i obrazki Riota. */
 const MECZE = !PRZYKLAD && !OBRAZKI_OBOK;
@@ -110,6 +110,14 @@ function pasek(s, duzy = false) {
   };
   return `<div class="pasek${duzy ? ' duzy' : ''}" role="img" aria-label="${opis}" title="${opis}">${
     czesc('w', s.w, 'wygranych')}${czesc('p', s.l, 'przegranych')}</div>`;
+}
+/** Kółko winrate z zaokrąglonymi końcami. Długości w procentach obwodu. */
+function kolo(wr) {
+  const luk = (klasa, kreska) => `<circle class="${klasa}" cx="50" cy="50" r="42" pathLength="100"${kreska}/>`;
+  if (wr === 0 || wr === 1) return `<svg viewBox="0 0 100 100">${luk(wr ? 'w' : 'p', '')}</svg>`;
+  const koniec = 2.1, przerwa = 1.8, w = Math.min(94, Math.max(6, wr * 100));
+  const kreska = (od, ile) => ` stroke-dasharray="${(ile - przerwa - 2 * koniec).toFixed(2)} 100" stroke-dashoffset="${(-od - przerwa / 2 - koniec).toFixed(2)}"`;
+  return `<svg viewBox="0 0 100 100">${luk('w', kreska(0, w))}${luk('p', kreska(w, 100 - w))}</svg>`;
 }
 const wl = (s) => `${liczba(s.w)} W, ${liczba(s.l)} L`;
 
@@ -227,7 +235,7 @@ function rysujRazem(gry) {
   $('#liczby').innerHTML = [
     ['KDA', liczba(s.kda, 2), 'zabójstwa i asysty na śmierć'],
     ['Czas w grze', `${liczba(Math.round(s.czas / 3600))} h`, ileGier(s.n)],
-    ['Najdłuższa seria', `${seria.ile} ${odmiana(seria.ile, 'wygrana', 'wygrane', 'wygranych')}`, esc(konto(seria.konto)?.nazwa || '')],
+    ['Seria wygranych', `${seria.ile} z rzędu`, esc(konto(seria.konto)?.nazwa || '')],
   ].map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}<small>${c}</small></dd></div>`).join('');
 
   const od = new Date(gry.reduce((m, g) => Math.min(m, g.start), Infinity)).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -299,7 +307,7 @@ function rysujKonta(gry) {
         ${herbRangi(k)}
       </header>
       ${!s.n ? '<p>Brak gier przy tych filtrach.</p>' : `<div class="srodek">
-        <div class="kolo" style="--w:${(s.wr * 100).toFixed(1)}%" role="img" aria-label="Winrate ${procent(s.wr)}"><span class="duza">${procent(s.wr)}</span><small>winrate</small></div>
+        <div class="kolo" role="img" aria-label="Winrate ${procent(s.wr)}">${kolo(s.wr)}<div><span class="duza">${procent(s.wr)}</span><small>winrate</small></div></div>
         <div class="bilans">
           <div><i class="w"></i><span><b>${liczba(s.w)}</b> ${odmiana(s.w, 'wygrana', 'wygrane', 'wygranych')}</span></div>
           <div><i class="p"></i><span><b>${liczba(s.l)}</b> ${odmiana(s.l, 'przegrana', 'przegrane', 'przegranych')}</span></div>
@@ -373,7 +381,7 @@ function dniGier(gry, ile, wiersz) {
 
 function wierszGry(g, zNazwaKonta) {
   const [c, , o] = znak(g), tryb = NAZWA_KOLEJKI[g.kolejka] || 'Inny tryb', nazwa = esc(postac(g.postac).nazwa);
-  const [znacznik, koniec] = MECZE ? [`a href="#mecz/${esc(g.mecz)}/${g.konto}"`, 'a'] : ['article', 'article'];
+  const [znacznik, koniec] = MECZE && g.caly ? [`a href="#mecz/${esc(g.mecz)}/${g.konto}"`, 'a'] : ['article', 'article'];
   return `<${znacznik} class="gra ${c}">
     ${ikonaPostaci(g.postac)}
     ${zNazwaKonta
@@ -485,7 +493,7 @@ function calyMecz(d, sl, g) {
     }).join('')}`;
 }
 
-let meczKlikniety = false, meczNr = 0;
+let meczKlikniety = false, meczNr = 0, meczOtwarty = 0;
 /** Adres #mecz/<id>/<konto> otwiera okno, dzięki temu działa przycisk Wstecz i da się wysłać link do meczu. */
 async function pokazMecz() {
   const okno = $('#mecz');
@@ -500,17 +508,14 @@ async function pokazMecz() {
   $('#mecz-tytul').textContent = `${znak(g)[2]}, ${konto(g.konto)?.nazwa || ''}`;
   $('#mecz-opis').textContent = `${NAZWA_KOLEJKI[g.kolejka] || 'Inny tryb'}, ${dzien(g.start).toLowerCase()} o ${godzina(g.start)}, gra trwała ${minuty(g.czas)}`;
   $('#mecz-tresc').innerHTML = '<p class="pusto">Wczytuję mecz</p>';
-  if (!okno.open) okno.showModal();
-  okno.scrollTop = 0;
+  if (!okno.open) { okno.showModal(); meczOtwarty = Date.now(); }
+  $('#mecz-tresc').scrollTop = 0;
   let html;
   try {
     const [sl, odp] = await Promise.all([slowniki(), fetch(STATYCZNA ? `mecze/${id}.json` : `/api/mecz/${id}`)]);
-    if (odp.status === 404) html = '<p class="pusto">Szczegóły tego meczu jeszcze się pobierają. Zajrzyj trochę później.</p>';
+    if (odp.status === 404) html = '<p class="pusto">Ten mecz nie ma szczegółów. Są tylko przy nowszych grach.</p>';
     else if (!odp.ok) throw new Error(`mecz ${id}: ${odp.status}`);
-    else {
-      const d = await odp.json();
-      html = d ? calyMecz(d, sl, g) : '<p class="pusto">Riot nie ma już szczegółów tego meczu.</p>';
-    }
+    else html = calyMecz(await odp.json(), sl, g);
   } catch (e) {
     console.error(e);
     html = '<p class="pusto">Nie udało się wczytać meczu. Zamknij okno i spróbuj jeszcze raz.</p>';
@@ -660,7 +665,12 @@ $('#b-postacie').addEventListener('click', () => { S.ilePostaci = S.ilePostaci >
 $('#b-gry').addEventListener('click', () => { S.ileGier += 30; rysuj(); });
 $('#gry-uwaga').hidden = !MECZE;
 addEventListener('hashchange', pokazMecz);
-$('#gry').addEventListener('click', (e) => { meczKlikniety = Boolean(e.target.closest('a.gra')); });
+$('#gry').addEventListener('click', (e) => {
+  const a = e.target.closest('a.gra');
+  if (!a) return;
+  meczKlikniety = true;
+  if (a.hash === location.hash) pokazMecz(); // ten sam adres nie wywołuje hashchange
+});
 $('#mecz').addEventListener('close', () => {
   if (!location.hash.startsWith('#mecz/')) return;
   if (meczKlikniety) history.back();
@@ -668,6 +678,7 @@ $('#mecz').addEventListener('close', () => {
   meczKlikniety = false;
 });
 $('#mecz').addEventListener('click', (e) => {
+  if (Date.now() - meczOtwarty < 500) return; // drugie kliknięcie z dwukliku nie może zamknąć okna
   if (e.target === $('#mecz') || e.target.closest('.m-gora button')) return $('#mecz').close();
   const wiersz = e.target.closest('button.m-wiersz');
   if (!wiersz) return;

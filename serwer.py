@@ -29,7 +29,6 @@ RIOT_URL = os.environ.get("LOL_RIOT_URL", "https://{host}.api.riotgames.com")
 GIER_NA_START = 200  # ile ostatnich gier pobrać na konto
 GIER_WIECEJ = 200  # ile dokłada przycisk "Pobierz starsze"
 CO_ILE_ODSWIEZAC = 15 * 60
-ILE_SZCZEGOLOW = 1000  # ile starszych meczów uzupełnić o szczegóły w jednej rundzie
 
 # serwer gry -> (klaster dla meczów, klaster dla kont)
 SERWERY = {
@@ -318,7 +317,7 @@ def szczegoly(info):
 
 
 def zapisz_szczegoly(b, mecz_id, info):
-    dane = json.dumps(info and szczegoly(info), ensure_ascii=False, separators=(",", ":"))
+    dane = json.dumps(szczegoly(info), ensure_ascii=False, separators=(",", ":"))
     b.execute("INSERT OR REPLACE INTO mecze VALUES (?,?)", (mecz_id, dane))
 
 
@@ -390,32 +389,6 @@ class Pobieranie(threading.Thread):
                     if self.riot.stan != "ok":
                         return
                 self.zrobione += 1
-        self.uzupelnij_szczegoly()
-
-    def uzupelnij_szczegoly(self):
-        """Dociąga całe mecze do gier zapisanych, zanim strona je pokazywała."""
-        with Baza() as b:
-            brakuje = b.execute(
-                "SELECT mecz FROM gry WHERE mecz NOT IN (SELECT mecz FROM mecze)"
-                " GROUP BY mecz ORDER BY MAX(start) DESC LIMIT ?",
-                (ILE_SZCZEGOLOW,),
-            ).fetchall()
-        self.wszystkie += len(brakuje)
-        for (mecz_id,) in brakuje:
-            if self.pobudka.is_set():
-                return
-            klaster = SERWERY[mecz_id.split("_")[0].lower()][0]
-            try:
-                info = self.riot.mecz(klaster, mecz_id)["info"]
-            except BladRiota as e:
-                if self.riot.stan != "ok":
-                    return
-                if e.kod != 404:
-                    continue
-                info = None  # Riot już go nie ma, więc nie pytamy drugi raz
-            with Baza() as b:
-                zapisz_szczegoly(b, mecz_id, info)
-            self.zrobione += 1
 
     def dodaj_czekajace(self):
         """Konta wpisane bez działającego klucza dodajemy, gdy klucz się pojawi."""
@@ -544,7 +517,13 @@ def dane_strony():
             }
             for w in b.execute("SELECT * FROM konta ORDER BY id")
         ]
-        gry = [list(w) for w in b.execute("SELECT * FROM gry ORDER BY start DESC")]
+        # Na końcu wiersza 1, jeśli jest cały mecz do podglądu (mają go tylko nowsze gry).
+        gry = [
+            list(w)
+            for w in b.execute(
+                "SELECT gry.*, mecz IN (SELECT mecz FROM mecze) FROM gry ORDER BY start DESC"
+            )
+        ]
         czeka = [dict(w) for w in b.execute("SELECT * FROM czeka ORDER BY id")]
     return {"konta": konta, "gry": gry, "czeka": czeka}
 
