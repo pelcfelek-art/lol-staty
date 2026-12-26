@@ -477,7 +477,8 @@ def strona_dla_gosci(tryb):
     html, ile = re.subn(r"\s*<!-- tylko lokalnie -->.*?<!-- /tylko lokalnie -->", "", html, flags=re.S)
     html = html.replace('<html lang="pl">', f'<html lang="pl" data-statyczna="{tryb}">')
     html = html.replace('<a class="znak" href="./">Nasze konta</a>', '<span class="znak">Nasze konta</span>')
-    if ile != 2 or "data-statyczna" not in html or "RGAPI" in html or 'href="./"' in html:
+    zakazane = ("RGAPI", 'href="./"', "tylko lokalnie", 'type="password"')
+    if ile != 3 or "data-statyczna" not in html or any(z in html for z in zakazane):
         raise SystemExit("index.html się zmienił i nie umiem wyciąć z niego ustawień.")
     return html
 

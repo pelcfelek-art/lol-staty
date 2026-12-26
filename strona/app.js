@@ -28,13 +28,13 @@ const TIER_PL = ['Żelazo', 'Brąz', 'Srebro', 'Złoto', 'Platyna', 'Szmaragd', 
 const DYWIZJE = ['IV', 'III', 'II', 'I'];
 const POLA = ['konto', 'mecz', 'kolejka', 'start', 'czas', 'postac', 'wygrana', 'remake', 'k', 'd', 'a', 'cs', 'druzyna', 'pozycja'];
 const MIN_GIER_WR = 5;
+const ILE_POSTACI = 12;
 
 const S = {
   konta: [], czeka: [], gry: [], stan: { klucz: 'ok' }, wersja: 0, wczytane: false,
   postacie: {}, wersjaGry: '', splashe: null,
   fKonta: new Set(), fKolejka: 'wszystko', fOkres: 0,
-  sort: { 't-konta': 'gry', 't-postacie': 'gry' },
-  szukaj: '', ilePostaci: 12, ileGier: 20,
+  sort: 'gry', szukaj: '', ilePostaci: ILE_POSTACI, ileGier: 20, nowina: '',
 };
 
 /* ---------- drobne funkcje ---------- */
@@ -79,6 +79,9 @@ const cdn = 'https://ddragon.leagueoflegends.com/cdn/';
 const obrazek = {
   postac: (id) => (OBRAZKI_OBOK ? `img/postac/${id}.png` : `${cdn}${S.wersjaGry}/img/champion/${id}.png`),
   ikona: (nr) => (OBRAZKI_OBOK ? `img/ikona/${nr}.png` : `${cdn}${S.wersjaGry}/img/profileicon/${nr}.png`),
+  karta: (id) => (OBRAZKI_OBOK ? `img/karta/${id}.jpg` : `${cdn}img/champion/loading/${id}_0.jpg`),
+  ranga: (tier) => (OBRAZKI_OBOK ? `img/ranga/${tier}.svg`
+    : `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/${tier}.svg`),
   splash: (id) => (OBRAZKI_OBOK ? `img/splash/${id}.jpg` : `${cdn}img/champion/centered/${id}_0.jpg`),
 };
 function ikonaPostaci(id, opis = '') {
@@ -90,27 +93,33 @@ function ikonaKonta(k) {
     ? `<img src="${obrazek.ikona(Number(k.ikona))}" alt="" loading="lazy">` : '';
 }
 
-function pasek(s, skala = 1, duzy = false) {
+function pasek(s, duzy = false) {
   if (!s.n) return '';
   const opis = `${s.w} ${odmiana(s.w, 'wygrana', 'wygrane', 'wygranych')}, ${s.l} ${odmiana(s.l, 'przegrana', 'przegrane', 'przegranych')}`;
   const czesc = (klasa, ile, slowo) => {
     if (!ile) return '';
     const u = ile / s.n;
-    return `<i class="${klasa}" style="flex:${ile}">${duzy && u > 0.22 ? `${procent(klasa === 'w' ? s.wr : 1 - Math.round(s.wr * 100) / 100)} ${slowo}` : ''}</i>`;
+    return `<i class="${klasa}" style="flex:${ile}">${duzy && u > 0.24 ? `${procent(klasa === 'w' ? s.wr : 1 - Math.round(s.wr * 100) / 100)} ${slowo}` : ''}</i>`;
   };
-  return `<div class="pasek${duzy ? ' duzy' : ''}" role="img" aria-label="${opis}" title="${opis}" style="width:${Math.max(4, skala * 100)}%">${
+  return `<div class="pasek${duzy ? ' duzy' : ''}" role="img" aria-label="${opis}" title="${opis}">${
     czesc('w', s.w, 'wygranych')}${czesc('p', s.l, 'przegranych')}</div>`;
 }
-const bilans = (s, max) => `<div class="bilans"><span>${liczba(s.w)} W, ${liczba(s.l)} L</span>${pasek(s, s.n / max)}</div>`;
+const wl = (s) => `${liczba(s.w)} W, ${liczba(s.l)} L`;
 
-function kiedy(ms) {
-  const d = new Date(ms), dzis = new Date();
-  const dni = Math.round((new Date(dzis.toDateString()) - new Date(d.toDateString())) / 864e5);
-  const godz = d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
-  if (dni <= 0) return `dzisiaj ${godz}`;
-  if (dni === 1) return `wczoraj ${godz}`;
-  if (dni < 7) return `${dni} dni temu`;
-  return d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: d.getFullYear() === dzis.getFullYear() ? undefined : 'numeric' });
+const godzina = (ms) => new Date(ms).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+const dniTemu = (ms) => Math.round((new Date(new Date().toDateString()) - new Date(new Date(ms).toDateString())) / 864e5);
+function dzien(ms) {
+  const dni = dniTemu(ms), d = new Date(ms);
+  if (dni <= 0) return 'Dzisiaj';
+  if (dni === 1) return 'Wczoraj';
+  const t = d.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+  return t[0].toUpperCase() + t.slice(1);
+}
+function temu(ms) {
+  const min = Math.floor((Date.now() - ms) / 6e4);
+  if (min < 1) return 'przed chwilą';
+  if (min < 60) return `${min} min temu`;
+  return `${dzien(ms).toLowerCase()} o ${godzina(ms)}`;
 }
 
 /* ---------- filtry ---------- */
@@ -130,12 +139,13 @@ const wybrane = (gry) => (S.fKonta.size ? gry.filter((g) => S.fKonta.has(g.konto
 
 function rysuj() {
   const puste = S.wczytane && !S.konta.length;
-  $('#tresc').hidden = !S.konta.length;
+  $('#tresc').hidden = puste;
   $('#start').hidden = !puste;
+  $('#b-odswiez').hidden = puste || PRZYKLAD || OBRAZKI_OBOK;
   if (!STATYCZNA) {
-    const cel = puste ? $('#start') : $('#u-miejsce');
+    const cel = puste ? $('#start-formy') : $('#u-miejsce');
     if ($('#formy').parentNode !== cel) cel.prepend($('#formy'));
-    $('#b-ustawienia').hidden = $('#b-odswiez').hidden = puste || PRZYKLAD;
+    $('#b-ustawienia').hidden = puste || PRZYKLAD;
   }
 
   rysujStan();
@@ -143,12 +153,14 @@ function rysuj() {
   if (!STATYCZNA) {
     rysujCzekajace();
     rysujListeKont();
-    if (puste) return rysujStart();
+    $('#form-klucz').hidden = puste && S.stan.klucz === 'ok';
   }
+  if (puste) return rysujStart();
 
   const bezKont = gryBezKont();
   const gry = wybrane(bezKont);
-  rysujHero(gry);
+  $('#reszta').hidden = !S.gry.length;
+  rysujRazem(gry);
   rysujFiltry();
   rysujKonta(bezKont);
   rysujPostacie(gry);
@@ -157,9 +169,10 @@ function rysuj() {
 }
 
 function rysujStan() {
+  $('#stan').classList.toggle('nowina', Boolean(S.nowina));
   if (STATYCZNA) {
-    $('#stan').textContent = S.odswiezone ? `Ostatnia aktualizacja: ${kiedy(S.odswiezone)}` : '';
-    $('#alert').hidden = OBRAZKI_OBOK || !S.odswiezone || Date.now() - S.odswiezone < 6 * 36e5;
+    $('#stan').textContent = S.nowina || (S.odswiezone ? `Zaktualizowano ${temu(S.odswiezone)}` : '');
+    $('#alert').hidden = OBRAZKI_OBOK || !S.odswiezone || Date.now() - S.odswiezone < 4 * 36e5;
     $('#alert').textContent = 'Nowe gry się nie pobierają. Właściciel strony powinien wymienić klucz Riot API.';
     return;
   }
@@ -168,6 +181,7 @@ function rysujStan() {
     : S.stan.offline ? '' : klucz !== 'ok' ? ''
     : !pracuje ? '' : wszystkie ? `Pobieram gry: ${liczba(zrobione)} z ${liczba(wszystkie)}` : 'Sprawdzam konta';
   $('#b-odswiez').disabled = Boolean(pracuje) || klucz !== 'ok';
+  $('#b-odswiez').classList.toggle('pracuje', Boolean(pracuje));
   const alert = $('#alert');
   let tresc = '';
   if (PRZYKLAD) tresc = 'To są zmyślone konta i gry, żeby pokazać, jak wygląda strona. <button data-akcja="wroc">Wróć do swoich kont</button>';
@@ -178,48 +192,35 @@ function rysujStan() {
   alert.hidden = !tresc;
 }
 
-function pokazSplash(id) {
-  if (S.splashe && !S.splashe.includes(id)) return; // zostaje poprzedni obrazek
-  const splash = $('#splash'), adres = obrazek.splash(id);
-  if (splash.getAttribute('src') !== adres) splash.src = adres;
-  splash.hidden = false;
-}
-
 function rysujStart() {
-  const maKlucz = S.stan.klucz === 'ok';
-  $('#tytul').textContent = !maKlucz ? 'Najpierw klucz od Riota' : S.stan.pracuje && S.czeka.length ? 'Dodaję wasze konta' : 'Dodaj pierwsze konto';
-  $('#wynik').hidden = true;
-  pokazSplash('Teemo');
-  $('#form-klucz').hidden = maKlucz;
-  if (!$('#b-przyklad')) {
-    $('#start').insertAdjacentHTML('beforeend', '<div><a id="b-przyklad" href="./?przyklad">Zobacz stronę na przykładowych danych</a></div>');
+  if (STATYCZNA) {
+    $('#start-tytul').textContent = 'Nie ma tu jeszcze żadnych kont';
+    return;
   }
+  const maKlucz = S.stan.klucz === 'ok';
+  $('#start-tytul').textContent = !maKlucz ? 'Najpierw klucz od Riota'
+    : S.stan.pracuje && S.czeka.length ? 'Dodaję wasze konta' : 'Dodaj pierwsze konto';
 }
 
-function rysujHero(gry) {
+function rysujRazem(gry) {
   const s = podsumuj(gry);
-  if (!STATYCZNA) $('#form-klucz').hidden = false;
-  $('#wynik').hidden = !s.n;
+  $('#pasek').innerHTML = pasek(s, true);
+  $('#liczby').hidden = !s.n;
   if (!s.n) {
     $('#tytul').textContent = S.stan.pracuje && !S.gry.length ? 'Pobieram wasze gry' : 'Brak gier przy tych filtrach';
+    $('#zrodlo').textContent = '';
     return;
   }
   $('#tytul').textContent = `${liczba(s.w)} ${odmiana(s.w, 'wygrana', 'wygrane', 'wygranych')}, ${liczba(s.l)} ${odmiana(s.l, 'przegrana', 'przegrane', 'przegranych')}`;
-  $('#pasek').outerHTML = pasek(s, 1, true).replace('<div', '<div id="pasek"');
-
-  const [top, topGry] = [...grupuj(gry.filter((g) => !g.remake), (g) => g.postac)].sort((a, b) => b[1].length - a[1].length)[0];
-  const p = postac(top);
-  if (p.id) pokazSplash(p.id);
   const seria = najdluzszaSeria(gry);
   $('#liczby').innerHTML = [
-    ['Najczęściej grana', `${esc(p.nazwa)}, ${ileGier(topGry.length)}`],
-    ['KDA', liczba(s.kda, 2)],
-    ['Czas w grze', `${liczba(Math.round(s.czas / 3600))} h`],
-    [`Najdłuższa seria wygranych`, `${seria.ile}, ${esc(konto(seria.konto)?.nazwa || '')}`],
-  ].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+    ['KDA', liczba(s.kda, 2), 'zabójstwa i asysty na śmierć'],
+    ['Czas w grze', `${liczba(Math.round(s.czas / 3600))} h`, ileGier(s.n)],
+    ['Najdłuższa seria', `${seria.ile} ${odmiana(seria.ile, 'wygrana', 'wygrane', 'wygranych')}`, esc(konto(seria.konto)?.nazwa || '')],
+  ].map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}<small>${c}</small></dd></div>`).join('');
 
   const od = new Date(gry.reduce((m, g) => Math.min(m, g.start), Infinity)).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
-  $('#zrodlo').innerHTML = `Policzone z pobranych gier (${liczba(s.n)}) od ${od}. Remake'i się nie liczą.${
+  $('#zrodlo').innerHTML = `Policzone z pobranych gier od ${od}. Remake'i się nie liczą.${
     S.konta.length > 1 && S.fKonta.size !== 1 ? ' Wspólna gra liczy się każdemu z was osobno.' : ''}${
     PRZYKLAD || STATYCZNA || S.stan.pracuje || S.stan.klucz !== 'ok' ? '' : ' <button data-akcja="starsze">Pobierz starsze gry</button>'}`;
 }
@@ -251,19 +252,17 @@ function rysujFiltry() {
 }
 
 const ranga = (k, kolejka) => k.rangi.find((r) => r.kolejka === kolejka);
-function silaRangi(k) {
-  const sila = (r) => (r ? TIERY.indexOf(r.tier) * 1e4 + (TIERY.indexOf(r.tier) < 7 ? DYWIZJE.indexOf(r.dywizja) * 1e3 : 0) + r.lp : -1);
-  return sila(ranga(k, 'RANKED_SOLO_5x5')) * 1e6 + sila(ranga(k, 'RANKED_FLEX_SR'));
-}
 function opisRangi(r) {
   const i = TIERY.indexOf(r.tier);
   return `${TIER_PL[i] || esc(r.tier)}${i < 7 ? ` ${esc(r.dywizja)}` : ''}, ${liczba(r.lp)} LP`;
 }
-function komorkaRangi(k) {
+function herbRangi(k) {
   const solo = ranga(k, 'RANKED_SOLO_5x5'), flex = ranga(k, 'RANKED_FLEX_SR'), piatki = ranga(k, 'RANKED_PREMADE_5x5');
-  if (!solo && !flex && !piatki) return 'Bez rangi';
-  const wiersz = (r, n) => (r ? `<div>${n ? `${n}: ` : ''}${opisRangi(r)}<small>${liczba(r.w)} W, ${liczba(r.l)} L w sezonie</small></div>` : '');
-  return wiersz(solo, '') + wiersz(flex, 'Flex') + wiersz(piatki, 'Piątki');
+  const [r, tryb] = solo ? [solo, 'Solo/Duo'] : flex ? [flex, 'Flex'] : piatki ? [piatki, 'Piątki'] : [];
+  if (!r) return '<div class="ranga"><p>Bez rangi</p></div>';
+  const inne = [[flex, 'Flex'], [piatki, 'Piątki']].filter(([x]) => x && x !== r).map(([x, n]) => `${n}: ${opisRangi(x)}`).join('<br>');
+  const herb = TIERY.includes(r.tier) ? `<img src="${obrazek.ranga(r.tier.toLowerCase())}" alt="">` : '';
+  return `<div class="ranga">${herb}<div><b>${opisRangi(r)}</b><p>${tryb}, ${wl({ w: r.w, l: r.l })} w sezonie</p></div>${inne ? `<p class="inne">${inne}</p>` : ''}</div>`;
 }
 
 const PORZADEK = {
@@ -271,60 +270,62 @@ const PORZADEK = {
   wr: (a, b) => (b.s.n >= MIN_GIER_WR) - (a.s.n >= MIN_GIER_WR) || b.s.wr - a.s.wr || b.s.n - a.s.n,
   kda: (a, b) => (b.s.n >= MIN_GIER_WR) - (a.s.n >= MIN_GIER_WR) || b.s.kda - a.s.kda,
   cs: (a, b) => (b.s.n >= MIN_GIER_WR) - (a.s.n >= MIN_GIER_WR) || (b.s.csMin ?? -1) - (a.s.csMin ?? -1),
-  ranga: (a, b) => silaRangi(b.k) - silaRangi(a.k),
 };
-function zaznaczSort(id) {
-  for (const b of document.querySelectorAll(`#${id} [data-sort]`)) {
-    b.dataset.sort === S.sort[id] ? b.parentNode.setAttribute('aria-sort', 'descending') : b.parentNode.removeAttribute('aria-sort');
-  }
-}
 const znak = (g) => (g.remake ? ['', 'R', 'Remake'] : g.wygrana ? ['w', 'W', 'Wygrana'] : ['p', 'L', 'Przegrana']);
+const poPostaci = (gry) => [...grupuj(gry.filter((g) => !g.remake), (g) => g.postac)]
+  .map(([id, g]) => ({ id, g, s: podsumuj(g) })).sort(PORZADEK.gry);
 
 function rysujKonta(gry) {
   const poKoncie = grupuj(gry, (g) => g.konto);
-  const lista = S.konta.filter((k) => !S.fKonta.size || S.fKonta.has(k.id))
-    .map((k) => { const g = poKoncie.get(k.id) || []; return { k, g, s: podsumuj(g) }; })
-    .sort(PORZADEK[S.sort['t-konta']]);
-  const max = Math.max(1, ...lista.map((x) => x.s.n));
-  zaznaczSort('t-konta');
-  $('#t-konta tbody').innerHTML = lista.map(({ k, g, s }) => {
-    const liczone = g.filter((x) => !x.remake);
-    const top = [...grupuj(liczone, (x) => x.postac)].sort((a, b) => b[1].length - a[1].length).slice(0, 4);
-    return `<tr>
-      <td class="caly"><div class="kto">${ikonaKonta(k)}<div><b>${esc(k.nazwa)}</b><small>#${esc(k.tag)}, ${SERWER[k.serwer] || esc(k.serwer)}, poziom ${liczba(k.poziom || 0)}</small></div></div></td>
-      <td data-l="Ranga">${komorkaRangi(k)}</td>
-      <td data-l="Bilans">${s.n ? bilans(s, max) : 'Brak gier'}</td>
-      <td class="l mocne" data-l="Winrate">${s.n ? procent(s.wr) : '–'}</td>
-      <td class="l" data-l="KDA">${s.n ? liczba(s.kda, 2) : '–'}</td>
-      <td data-l="Najczęściej gra"><div class="ikony">${top.map(([id, x]) => ikonaPostaci(id, `${postac(id).nazwa}, ${ileGier(x.length)}`)).join('')}</div></td>
-      <td data-l="Ostatnie 10 gier"><div class="seria">${liczone.slice(0, 10).map((x) => { const [c, z, o] = znak(x); return `<span class="w-l ${c}" title="${o}, ${esc(postac(x.postac).nazwa)}">${z}</span>`; }).join('')}</div></td>
-    </tr>`;
+  $('#konta').innerHTML = S.konta.map((k) => {
+    const g = poKoncie.get(k.id) || [], s = podsumuj(g), top = poPostaci(g).slice(0, 3);
+    const tlo = top.length && postac(top[0].id).id;
+    const cien = S.fKonta.size && !S.fKonta.has(k.id) ? ' cien' : '';
+    return `<article class="gracz${cien}">
+      ${tlo && (!S.splashe || S.splashe.includes(tlo)) ? `<img class="tlo" src="${obrazek.splash(tlo)}" alt="">` : ''}
+      <header>
+        <div class="kto">${ikonaKonta(k)}<div><h2>${esc(k.nazwa)}</h2><p>#${esc(k.tag)}, ${SERWER[k.serwer] || esc(k.serwer)}, poziom ${liczba(k.poziom || 0)}</p></div></div>
+        ${herbRangi(k)}
+      </header>
+      ${!s.n ? '<p>Brak gier przy tych filtrach.</p>' : `<div class="srodek">
+        <div class="kolo" style="--w:${(s.wr * 100).toFixed(1)}%" role="img" aria-label="Winrate ${procent(s.wr)}"><span class="duza">${procent(s.wr)}</span><small>winrate</small></div>
+        <div class="bilans">
+          <div><i class="w"></i><span><b>${liczba(s.w)}</b> ${odmiana(s.w, 'wygrana', 'wygrane', 'wygranych')}</span></div>
+          <div><i class="p"></i><span><b>${liczba(s.l)}</b> ${odmiana(s.l, 'przegrana', 'przegrane', 'przegranych')}</span></div>
+          <div><i></i><span><b>${liczba(s.kda, 2)}</b> KDA</span></div>
+        </div>
+        <ul class="ulubione">${top.map((p) => `<li>${ikonaPostaci(p.id)}<span><b>${esc(postac(p.id).nazwa)}</b><small>${ileGier(p.s.n)}</small></span><span class="duza">${procent(p.s.wr)}</span></li>`).join('')}</ul>
+      </div>
+      <div class="seria"><span>Ostatnie gry</span>${g.filter((x) => !x.remake).slice(0, 10).map((x) => {
+        const [c, z, o] = znak(x);
+        return `<span class="w-l ${c}" title="${o}, ${esc(postac(x.postac).nazwa)}">${z}</span>`;
+      }).join('')}</div>`}
+    </article>`;
   }).join('');
 }
 
 function rysujPostacie(gry) {
   const szukane = S.szukaj.trim().toLowerCase();
-  const wszystkie = [...grupuj(gry.filter((g) => !g.remake), (g) => g.postac)].map(([id, g]) => ({ id, g, s: podsumuj(g) }));
-  const max = Math.max(1, ...wszystkie.map((x) => x.s.n));
-  const lista = wszystkie.filter((x) => !szukane || postac(x.id).nazwa.toLowerCase().includes(szukane))
-    .sort(PORZADEK[S.sort['t-postacie']]);
-  zaznaczSort('t-postacie');
-  $('#t-postacie tbody').innerHTML = lista.slice(0, S.ilePostaci).map(({ id, g, s }) => {
-    const kto = [...grupuj(g, (x) => x.konto)].sort((a, b) => b[1].length - a[1].length);
-    const reszta = kto.length - 3;
-    return `<tr>
-      <td class="caly"><div class="kto">${ikonaPostaci(id)}<div><b>${esc(postac(id).nazwa)}</b><small>${ileGier(s.n)}</small></div></div></td>
-      <td data-l="Bilans">${bilans(s, max)}</td>
-      <td class="l mocne" data-l="Winrate">${procent(s.wr)}</td>
-      <td class="l" data-l="KDA">${liczba(s.kda, 2)}</td>
-      <td class="l" data-l="CS/min">${s.csMin == null ? '–' : liczba(s.csMin, 1)}</td>
-      <td class="caly" data-l="Kto nią gra">${kto.slice(0, 3).map(([k, x]) => `${esc(konto(k)?.nazwa || '')} ${x.length}`).join(', ')}${reszta > 0 ? ` i jeszcze ${reszta}` : ''}</td>
-    </tr>`;
-  }).join('') || `<tr><td class="caly pusto" colspan="6">${szukane ? 'Nikt nie grał taką postacią przy tych filtrach.' : 'Brak gier przy tych filtrach.'}</td></tr>`;
-  $('#postacie-uwaga').textContent = S.sort['t-postacie'] === 'gry' ? '' : `Postacie z mniej niż ${MIN_GIER_WR} grami są na końcu.`;
+  const lista = poPostaci(gry).filter((x) => !szukane || postac(x.id).nazwa.toLowerCase().includes(szukane)).sort(PORZADEK[S.sort]);
+  for (const b of document.querySelectorAll('#sortuj button')) b.setAttribute('aria-pressed', b.dataset.sort === S.sort);
+  $('#postacie').innerHTML = lista.slice(0, S.ilePostaci).map(({ id, g, s }) => {
+    const p = postac(id);
+    const kto = S.konta.length > 1 ? [...grupuj(g, (x) => x.konto)].sort((a, b) => b[1].length - a[1].length).slice(0, 3) : [];
+    return `<li class="postac">
+      ${p.id ? `<img src="${obrazek.karta(p.id)}" alt="" loading="lazy">` : ''}
+      <div class="czyje">${kto.map(([k, x]) => `<span title="${esc(konto(k)?.nazwa || '')}: ${ileGier(x.length)}">${konto(k) ? ikonaKonta(konto(k)) : ''}${x.length}</span>`).join('')}</div>
+      <div>
+        <h3>${esc(p.nazwa)}</h3>
+        <span class="duza">${procent(s.wr)} <small>winrate</small></span>
+        ${pasek(s)}
+        <p>${wl(s)}<br>KDA ${liczba(s.kda, 2)}${s.csMin == null ? '' : `, ${liczba(s.csMin, 1)} CS/min`}</p>
+      </div>
+    </li>`;
+  }).join('') || `<li class="pusto">${szukane ? 'Nikt nie grał taką postacią przy tych filtrach.' : 'Brak gier przy tych filtrach.'}</li>`;
+  $('#postacie-uwaga').textContent = S.sort === 'gry' ? '' : `Postacie z mniej niż ${MIN_GIER_WR} grami są na końcu.`;
   const b = $('#b-postacie');
-  b.hidden = lista.length <= 12;
-  b.textContent = S.ilePostaci > 12 ? 'Pokaż mniej' : `Pokaż wszystkie postacie (${lista.length})`;
+  b.hidden = lista.length <= ILE_POSTACI;
+  b.textContent = S.ilePostaci > ILE_POSTACI ? 'Pokaż mniej' : `Pokaż wszystkie postacie (${lista.length})`;
 }
 
 function rysujDuety(gry) {
@@ -340,30 +341,35 @@ function rysujDuety(gry) {
       }
     }
   }
-  const lista = [...pary.values()].map((p) => ({ ...p, s: podsumuj(p.g) })).sort(PORZADEK.gry).slice(0, 15);
+  const lista = [...pary.values()].map((p) => ({ ...p, s: podsumuj(p.g) })).sort(PORZADEK.gry).slice(0, 12);
   $('#s-duety').hidden = !lista.length;
-  const max = Math.max(1, ...lista.map((x) => x.s.n));
-  $('#t-duety tbody').innerHTML = lista.map(({ ids, s }) => `<tr>
-    <td class="caly"><div class="kto"><span class="ikony">${ids.map((id) => ikonaKonta(konto(id))).join('')}</span><div><b>${ids.map((id) => esc(konto(id).nazwa)).join(' i ')}</b><small>${ileGier(s.n)} w jednej drużynie</small></div></div></td>
-    <td data-l="Bilans">${bilans(s, max)}</td>
-    <td class="l mocne" data-l="Winrate">${procent(s.wr)}</td>
-  </tr>`).join('');
+  $('#duety').innerHTML = lista.map(({ ids, s }) => `<li>
+    <span>${ids.map((id) => ikonaKonta(konto(id))).join('')}</span>
+    <span><b>${ids.map((id) => esc(konto(id).nazwa)).join(' i ')}</b><small>${ileGier(s.n)} razem, ${wl(s)}</small></span>
+    <span class="duza">${procent(s.wr)}</span>${pasek(s)}</li>`).join('');
 }
 
 function rysujGry(gry) {
-  $('#t-gry tbody').innerHTML = gry.slice(0, S.ileGier).map((g) => {
-    const [c, z, o] = znak(g);
-    return `<tr>
-      <td><span class="w-l ${c}" title="${o}" role="img" aria-label="${o}">${z}</span></td>
-      <td><div class="kto">${ikonaPostaci(g.postac)}<b>${esc(postac(g.postac).nazwa)}</b></div></td>
-      <td>${esc(konto(g.konto)?.nazwa || '')}</td>
-      <td data-l="Tryb" style="grid-column-start:2">${NAZWA_KOLEJKI[g.kolejka] || 'Inny tryb'}</td>
-      <td class="l" data-l="K / D / A">${g.k} / ${g.d} / ${g.a}</td>
-      <td class="l" data-l="CS">${g.cs}</td>
-      <td class="l" data-l="Czas" style="grid-column-start:2">${Math.floor(g.czas / 60)}:${String(g.czas % 60).padStart(2, '0')}</td>
-      <td class="l" data-l="Kiedy">${kiedy(g.start)}</td>
-    </tr>`;
-  }).join('') || '<tr><td class="caly pusto" colspan="8">Brak gier przy tych filtrach.</td></tr>';
+  const dni = grupuj(gry, (g) => dzien(g.start));
+  let zostalo = S.ileGier, html = '';
+  for (const [nazwa, zDnia] of dni) {
+    if (zostalo <= 0) break;
+    const s = podsumuj(zDnia);
+    html += `<div class="dzien"><h3>${nazwa}</h3><span>${wl(s)}</span></div>${zDnia.slice(0, zostalo).map((g) => {
+      const [c, , o] = znak(g);
+      return `<article class="gra ${c}">
+        ${ikonaPostaci(g.postac)}
+        <div class="wynik"><b>${o}</b><small>${NAZWA_KOLEJKI[g.kolejka] || 'Inny tryb'}</small></div>
+        <div class="gdzie"><b>${esc(postac(g.postac).nazwa)}</b><small>${esc(konto(g.konto)?.nazwa || '')}</small></div>
+        <div class="ile"><span class="kda">${g.k} / ${g.d} / ${g.a}</span><small>KDA ${liczba((g.k + g.a) / Math.max(1, g.d), 2)}</small></div>
+        <div class="cs r"><b>${g.cs}</b><small>CS</small></div>
+        <div class="czas r"><b>${Math.floor(g.czas / 60)}:${String(g.czas % 60).padStart(2, '0')}</b><small>czas</small></div>
+        <div class="godz r">${godzina(g.start)}</div>
+      </article>`;
+    }).join('')}`;
+    zostalo -= zDnia.length;
+  }
+  $('#gry').innerHTML = html || '<p class="pusto">Brak gier przy tych filtrach.</p>';
   $('#b-gry').hidden = gry.length <= S.ileGier;
 }
 
@@ -426,17 +432,44 @@ function ustawDane(d) {
   S.wczytane = true;
 }
 
+/** Wczytuje dane.json. Zwraca liczbę nowych gier albo null, gdy się nie udało. */
 async function wczytajPlik() {
   try {
-    const d = await (await fetch('dane.json', { cache: 'no-cache' })).json();
+    const odp = await fetch(OBRAZKI_OBOK ? 'dane.json' : `dane.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!odp.ok) throw new Error(`dane.json: ${odp.status}`);
+    const d = await odp.json();
+    if (S.wczytane && d.odswiezone === S.odswiezone) return 0;
+    const znane = new Set(S.gry.map((g) => `${g.konto}/${g.mecz}`));
     if (OBRAZKI_OBOK) Object.assign(S, { postacie: d.postacie, splashe: d.splashe, wersjaGry: d.wersjaGry });
     ustawDane(d);
     rysuj();
+    return S.gry.filter((g) => !znane.has(`${g.konto}/${g.mecz}`)).length;
   } catch (e) {
     console.error(e);
     if (!S.wczytane) $('#tytul').textContent = 'Nie udało się wczytać gier. Odśwież stronę.';
+    return null;
   }
-  if (!OBRAZKI_OBOK) setTimeout(wczytajPlik, 10 * 6e4);
+}
+
+let zegarNowiny;
+function powiedz(tekst) {
+  S.nowina = tekst;
+  rysujStan();
+  clearTimeout(zegarNowiny);
+  zegarNowiny = setTimeout(() => { S.nowina = ''; rysujStan(); }, 7000);
+}
+
+/** Przycisk gościa: bierze najświeższe dane, jakie zebrał GitHub. Riota pyta tylko GitHub, bo klucz nie może być na stronie. */
+async function odswiezJakoGosc() {
+  const b = $('#b-odswiez');
+  b.disabled = true;
+  b.classList.add('pracuje');
+  const [nowe] = await Promise.all([wczytajPlik(), new Promise((r) => setTimeout(r, 600))]);
+  b.disabled = false;
+  b.classList.remove('pracuje');
+  powiedz(nowe == null ? 'Nie udało się odświeżyć. Spróbuj za chwilę.'
+    : nowe ? `Doszło: ${ileGier(nowe)}`
+    : `Masz najnowsze dane, sprawdzone ${temu(S.odswiezone)}`);
 }
 
 async function wczytajPostacie() {
@@ -478,21 +511,19 @@ $('#f-konta').addEventListener('click', (e) => {
 $('#f-kolejka').addEventListener('change', (e) => { S.fKolejka = e.target.value; zmienFiltr(); });
 $('#f-okres').addEventListener('change', (e) => { S.fOkres = Number(e.target.value); zmienFiltr(); });
 $('#szukaj').addEventListener('input', (e) => { S.szukaj = e.target.value; rysuj(); });
-$('#b-postacie').addEventListener('click', () => { S.ilePostaci = S.ilePostaci > 12 ? 12 : Infinity; rysuj(); });
+$('#b-postacie').addEventListener('click', () => { S.ilePostaci = S.ilePostaci > ILE_POSTACI ? ILE_POSTACI : Infinity; rysuj(); });
 $('#b-gry').addEventListener('click', () => { S.ileGier += 30; rysuj(); });
-for (const id of Object.keys(S.sort)) {
-  $(`#${id} thead`).addEventListener('click', (e) => {
-    const s = e.target.dataset.sort;
-    if (s) { S.sort[id] = s; rysuj(); }
-  });
-}
+$('#sortuj').addEventListener('click', (e) => {
+  const s = e.target.dataset.sort;
+  if (s) { S.sort = s; rysuj(); }
+});
+$('#b-odswiez').addEventListener('click', () => (STATYCZNA ? odswiezJakoGosc() : wyslij('/api/odswiez').catch(odpytuj)));
 
 if (!STATYCZNA) {
   const okno = $('#ustawienia');
   $('#b-ustawienia').addEventListener('click', () => okno.showModal());
   $('#b-zamknij').addEventListener('click', () => okno.close());
   okno.addEventListener('click', (e) => { if (e.target === okno) okno.close(); });
-  $('#b-odswiez').addEventListener('click', () => wyslij('/api/odswiez').catch(odpytuj));
   document.addEventListener('click', (e) => {
     const akcja = e.target.dataset?.akcja;
     if (akcja === 'ustawienia') okno.showModal();
@@ -544,6 +575,8 @@ if (PRZYKLAD) {
   rysuj();
 } else if (STATYCZNA) {
   wczytajPlik();
+  if (!OBRAZKI_OBOK) setInterval(wczytajPlik, 5 * 6e4);
+  setInterval(rysujStan, 6e4);
 } else {
   odpytuj();
 }

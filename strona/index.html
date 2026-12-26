@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nasze konta w LoL-u</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2310262b'/%3E%3Cpath d='M3 9h6v4H3z' fill='%233f97ea'/%3E%3Cpath d='M10 9h3v4h-3z' fill='%23ef6159'/%3E%3Cpath d='M3 3h10v4H3z' fill='%23f3ecda'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230a1428'/%3E%3Cpath d='M3 9h6v4H3z' fill='%233f97ea'/%3E%3Cpath d='M10 9h3v4h-3z' fill='%23ef6159'/%3E%3Cpath d='M3 3h10v4H3z' fill='%23e8c77b'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght,FLAR,VOLM@400..900,0..100,0..100&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&family=Saira:wdth,wght@75..125,500..800&display=swap">
 <link rel="stylesheet" href="styl.css">
 </head>
 <body>
@@ -14,108 +14,77 @@
 <header class="gora">
   <a class="znak" href="./">Nasze konta</a>
   <span id="stan" role="status"></span>
+  <button id="b-odswiez" class="glowny" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.6M20 5v6h-6"/></svg><span>Odśwież</span></button>
   <!-- tylko lokalnie -->
-  <button id="b-odswiez" class="cichy">Odśwież</button>
   <button id="b-ustawienia" class="cichy">Konta i klucz</button>
   <!-- /tylko lokalnie -->
 </header>
 
 <div id="alert" class="alert" hidden></div>
 
-<section class="hero">
-  <img id="splash" alt="" hidden>
-  <div class="hero-tekst">
-    <h1 id="tytul">Wczytuję gry</h1>
-    <div id="wynik" hidden>
-      <div id="pasek" class="pasek duzy"></div>
-      <dl id="liczby"></dl>
-      <p id="zrodlo" class="drobne"></p>
-    </div>
-    <div id="start" hidden></div>
+<section id="start" class="start" hidden>
+  <div>
+    <h1 id="start-tytul"></h1>
+    <div id="start-formy"></div>
+    <!-- tylko lokalnie -->
+    <a href="./?przyklad">Zobacz stronę na przykładowych danych</a>
+    <!-- /tylko lokalnie -->
   </div>
 </section>
 
-<main id="tresc" hidden>
-  <section class="filtry" aria-label="Filtry">
-    <div id="f-konta" class="zetony" role="group" aria-label="Konta"></div>
-    <label>Tryb
-      <select id="f-kolejka"></select>
-    </label>
-    <label>Okres
-      <select id="f-okres">
-        <option value="0">Wszystkie pobrane</option>
-        <option value="7">Ostatnie 7 dni</option>
-        <option value="30">Ostatnie 30 dni</option>
-        <option value="90">Ostatnie 90 dni</option>
-      </select>
-    </label>
-  </section>
-
-  <section>
-    <h2>Konta</h2>
-    <table class="stack" id="t-konta">
-      <thead><tr>
-        <th>Konto</th>
-        <th><button data-sort="ranga">Ranga</button></th>
-        <th><button data-sort="gry">Bilans</button></th>
-        <th class="l"><button data-sort="wr">Winrate</button></th>
-        <th class="l"><button data-sort="kda">KDA</button></th>
-        <th>Najczęściej gra</th>
-        <th>Ostatnie 10 gier</th>
-      </tr></thead>
-      <tbody></tbody>
-    </table>
-  </section>
-
-  <section>
-    <div class="naglowek">
-      <h2>Postacie</h2>
-      <input id="szukaj" type="search" placeholder="Szukaj postaci" aria-label="Szukaj postaci" autocomplete="off">
+<main id="tresc">
+  <section class="razem">
+    <div>
+      <h1 id="tytul">Wczytuję gry</h1>
+      <div id="pasek"></div>
     </div>
-    <table class="stack" id="t-postacie">
-      <thead><tr>
-        <th>Postać</th>
-        <th><button data-sort="gry">Bilans</button></th>
-        <th class="l"><button data-sort="wr">Winrate</button></th>
-        <th class="l"><button data-sort="kda">KDA</button></th>
-        <th class="l"><button data-sort="cs">CS/min</button></th>
-        <th>Kto nią gra</th>
-      </tr></thead>
-      <tbody></tbody>
-    </table>
-    <p id="postacie-uwaga" class="drobne"></p>
-    <button id="b-postacie" hidden></button>
+    <dl id="liczby"></dl>
   </section>
 
-  <section id="s-duety">
-    <h2>Kiedy gracie razem</h2>
-    <table class="stack" id="t-duety">
-      <thead><tr>
-        <th>Kto z kim</th>
-        <th>Bilans</th>
-        <th class="l">Winrate</th>
-      </tr></thead>
-      <tbody></tbody>
-    </table>
-  </section>
+  <div id="reszta" hidden>
+    <div class="filtry">
+      <div id="f-konta" class="zetony" role="group" aria-label="Konta"></div>
+      <label>Tryb <select id="f-kolejka"></select></label>
+      <label>Okres
+        <select id="f-okres">
+          <option value="0">Wszystko</option>
+          <option value="7">7 dni</option>
+          <option value="30">30 dni</option>
+          <option value="90">90 dni</option>
+        </select>
+      </label>
+    </div>
 
-  <section>
-    <h2>Ostatnie gry</h2>
-    <table class="stack" id="t-gry">
-      <thead><tr>
-        <th>Wynik</th>
-        <th>Postać</th>
-        <th>Konto</th>
-        <th>Tryb</th>
-        <th class="l">K / D / A</th>
-        <th class="l">CS</th>
-        <th class="l">Czas</th>
-        <th class="l">Kiedy</th>
-      </tr></thead>
-      <tbody></tbody>
-    </table>
-    <button id="b-gry" hidden>Pokaż więcej</button>
-  </section>
+    <section id="konta" class="gracze" aria-label="Konta"></section>
+
+    <section>
+      <div class="naglowek">
+        <h2>Postacie</h2>
+        <div id="sortuj" class="zetony" role="group" aria-label="Kolejność postaci">
+          <button data-sort="gry">Najczęściej grane</button>
+          <button data-sort="wr">Winrate</button>
+          <button data-sort="kda">KDA</button>
+          <button data-sort="cs">CS na minutę</button>
+        </div>
+        <input id="szukaj" type="search" placeholder="Szukaj postaci" aria-label="Szukaj postaci" autocomplete="off">
+      </div>
+      <ul id="postacie" class="postacie"></ul>
+      <p id="postacie-uwaga" class="drobne"></p>
+      <button id="b-postacie" class="wiecej" hidden></button>
+    </section>
+
+    <section id="s-duety">
+      <h2>Kiedy gracie razem</h2>
+      <ul id="duety" class="duety"></ul>
+    </section>
+
+    <section>
+      <h2>Ostatnie gry</h2>
+      <div id="gry"></div>
+      <button id="b-gry" class="wiecej" hidden>Pokaż więcej gier</button>
+    </section>
+    <p id="zrodlo" class="drobne"></p>
+  </div>
 </main>
 
 <footer>

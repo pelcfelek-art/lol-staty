@@ -1,6 +1,6 @@
 """Dociąga nowe gry kont z konta.json i składa gotową stronę w folderze _site.
 
-Odpala to GitHub Actions co godzinę (.github/workflows/strona.yml).
+Odpala to GitHub Actions co kwadrans (.github/workflows/strona.yml).
 Klucz Riot API bierze ze zmiennej RIOT_KLUCZ, czyli z sekretu repozytorium.
 """
 
