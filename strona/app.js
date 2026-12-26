@@ -28,6 +28,13 @@ const TIER_PL = ['Żelazo', 'Brąz', 'Srebro', 'Złoto', 'Platyna', 'Szmaragd', 
 const DYWIZJE = ['IV', 'III', 'II', 'I'];
 const POLA = ['konto', 'mecz', 'kolejka', 'start', 'czas', 'postac', 'wygrana', 'remake', 'k', 'd', 'a', 'cs', 'druzyna', 'pozycja'];
 const MIN_GIER_WR = 5;
+/** Podgląd całego meczu działa tam, gdzie są pobrane mecze i obrazki Riota. */
+const MECZE = !PRZYKLAD && !OBRAZKI_OBOK;
+const ODLAMKI = {
+  5001: ['Zdrowie na poziom', 'HealthScaling'], 5005: ['Prędkość ataku', 'AttackSpeed'],
+  5007: ['Przyspieszenie umiejętności', 'CDRScaling'], 5008: ['Siła adaptacyjna', 'AdaptiveForce'],
+  5010: ['Prędkość ruchu', 'MovementSpeed'], 5011: ['Zdrowie', 'HealthPlus'], 5013: ['Nieustępliwość', 'Tenacity'],
+};
 const ILE_POSTACI = 12;
 
 const S = {
@@ -166,6 +173,10 @@ function rysuj() {
   rysujPostacie(gry);
   rysujDuety(bezKont);
   rysujGry(gry);
+  if (!S.linkSprawdzony) { // ktoś mógł wejść z linku do konkretnego meczu
+    S.linkSprawdzony = true;
+    if (location.hash) pokazMecz();
+  }
 }
 
 function rysujStan() {
@@ -362,16 +373,17 @@ function dniGier(gry, ile, wiersz) {
 
 function wierszGry(g, zNazwaKonta) {
   const [c, , o] = znak(g), tryb = NAZWA_KOLEJKI[g.kolejka] || 'Inny tryb', nazwa = esc(postac(g.postac).nazwa);
-  return `<article class="gra ${c}">
+  const [znacznik, koniec] = MECZE ? [`a href="#mecz/${esc(g.mecz)}/${g.konto}"`, 'a'] : ['article', 'article'];
+  return `<${znacznik} class="gra ${c}">
     ${ikonaPostaci(g.postac)}
     ${zNazwaKonta
       ? `<div class="wynik"><b>${o}</b><small>${tryb}</small></div><div class="gdzie"><b>${nazwa}</b><small>${esc(konto(g.konto)?.nazwa || '')}</small></div>`
       : `<div class="wynik"><b>${nazwa}</b><small>${o}<span class="tryb">, ${tryb}</span></small></div>`}
-    <div class="ile"><span class="kda">${g.k} / ${g.d} / ${g.a}</span><small>KDA ${liczba((g.k + g.a) / Math.max(1, g.d), 2)}</small></div>
+    <div class="ile"><span class="kda">${g.k} / ${g.d} / ${g.a}</span><small>KDA ${kda(g)}</small></div>
     <div class="cs r"><b>${g.cs}</b><small>CS</small></div>
-    <div class="czas r"><b>${Math.floor(g.czas / 60)}:${String(g.czas % 60).padStart(2, '0')}</b><small>czas</small></div>
+    <div class="czas r"><b>${minuty(g.czas)}</b><small>czas</small></div>
     <div class="godz r">${godzina(g.start)}</div>
-  </article>`;
+  </${koniec}>`;
 }
 
 /** Przy kilku osobach każda ma własną kolumnę, w tej samej kolejności co karty graczy. */
@@ -390,6 +402,120 @@ function rysujGry(gry) {
     ${dniGier(poKoncie.get(k.id) || [], ile, (g) => wierszGry(g, false))}
   </div>`).join('');
   $('#b-gry').hidden = osoby.every((k) => (poKoncie.get(k.id) || []).length <= ile);
+}
+
+/* ---------- cały mecz ---------- */
+
+const minuty = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const kda = (p) => liczba((p.k + p.a) / Math.max(1, p.d), 2);
+
+let obietnicaSlownikow;
+/** Nazwy i obrazki run, czarów i przedmiotów. Pobierane raz, przy pierwszym otwartym meczu. */
+function slowniki() {
+  obietnicaSlownikow ??= (async () => {
+    const json = async (adres) => {
+      const odp = await fetch(adres);
+      if (!odp.ok) throw new Error(`${adres}: ${odp.status}`);
+      return odp.json();
+    };
+    const wersje = await json('https://ddragon.leagueoflegends.com/api/versions.json');
+    const [style, czary, przedmioty] = await Promise.all(['runesReforged', 'summoner', 'item']
+      .map((p) => json(`${cdn}${wersje[0]}/data/pl_PL/${p}.json`)));
+    const runy = new Map(style.flatMap((s) => [s, ...s.slots.flatMap((rzad) => rzad.runes)]).map((r) => [r.id, r]));
+    return { wersje, runy, czary: new Map(Object.values(czary.data).map((c) => [Number(c.key), c])), przedmioty: przedmioty.data };
+  })().catch((e) => { obietnicaSlownikow = null; throw e; });
+  return obietnicaSlownikow;
+}
+
+function calyMecz(d, sl, g) {
+  // Obrazki z wersji gry, w której był mecz, bo przedmioty z czasem znikają.
+  const wersja = sl.wersje.find((w) => w.startsWith(`${d.wersja}.`)) || sl.wersje[0];
+  const img = (adres, nazwa, klasa = '') => `<img class="${klasa}" src="${adres}" alt="${esc(nazwa)}" title="${esc(nazwa)}">`;
+  const runa = (id) => (ODLAMKI[id]
+    ? { nazwa: ODLAMKI[id][0], adres: `${cdn}img/perk-images/StatMods/StatMods${ODLAMKI[id][1]}Icon.png` }
+    : { nazwa: sl.runy.get(id)?.name || `Runa ${id}`, adres: `${cdn}img/${sl.runy.get(id)?.icon || 'brak.png'}` });
+  const ikonaRuny = (id, klasa) => { const r = runa(id); return img(r.adres, r.nazwa, klasa); };
+  const czar = (id) => { const c = sl.czary.get(id); return c ? img(`${cdn}${wersja}/img/spell/${c.id}.png`, c.name) : '<i></i>'; };
+  const przedmiot = (id) => (id ? img(`${cdn}${wersja}/img/item/${id}.png`, sl.przedmioty[id]?.name || `Przedmiot ${id}`) : '<i></i>');
+  const nagrodaZaRole = (id) => id >= 1200 && id < 1230; // znacznik wykonanego zadania, nie przedmiot
+  const najwiecej = Math.max(1, ...d.gracze.map((p) => p.obrazenia));
+  const nasze = S.gry.filter((x) => x.mecz === g.mecz);
+
+  const opisRun = (p) => `<div class="m-opis">${p.runy.map(([styl, ...ids]) => `<div>
+      <h4>${ikonaRuny(styl)}${esc(runa(styl).nazwa)}</h4>
+      <ul>${ids.map((id, i) => `<li>${ikonaRuny(id, i || styl !== p.runy[0][0] ? '' : 'klucz')}${esc(runa(id).nazwa)}</li>`).join('')}</ul>
+    </div>`).join('')}<div>
+      <h4>Odłamki</h4>
+      <ul>${p.odlamki.filter(Boolean).map((id) => `<li>${ikonaRuny(id)}${esc(runa(id).nazwa)}</li>`).join('')}</ul>
+    </div></div>`;
+
+  const gracz = (p) => {
+    const nasz = nasze.find((x) => x.postac === p.postac && x.druzyna === p.druzyna);
+    const otwarty = nasz?.konto === g.konto;
+    const nick = nasz ? konto(nasz.konto)?.nazwa : p.nazwa;
+    const wiersz = `
+      <span class="m-postac">${ikonaPostaci(p.postac)}<i title="Poziom">${p.poziom}</i></span>
+      <span class="m-czary">${p.czary.map(czar).join('')}</span>
+      <span class="m-kto"><b>${esc(nick || postac(p.postac).nazwa)}</b><small>${esc(postac(p.postac).nazwa)}</small></span>
+      <span class="m-runy">${p.runy.map(([, ...ids], i) => `<span>${ids.map((id, j) => ikonaRuny(id, i || j ? '' : 'klucz')).join('')}</span>`).join('')}</span>
+      <span class="m-kda"><b class="kda">${p.k} / ${p.d} / ${p.a}</b><small>KDA ${kda(p)}</small></span>
+      <span class="m-obr"><b>${liczba(p.obrazenia)}</b><i style="width:${(p.obrazenia / najwiecej * 100).toFixed(1)}%"></i><small>obrażeń</small></span>
+      <span class="m-liczby"><span><b>${p.cs}</b><small>CS</small></span><span><b>${liczba(p.zloto / 1000, 1)}k</b><small>złota</small></span></span>
+      <span class="m-przedmioty">${[...p.przedmioty, ...(p.zRoli && !nagrodaZaRole(p.zRoli) ? [p.zRoli] : []), p.totem].map(przedmiot).join('')}</span>`;
+    return `<li class="${nasz ? 'nasz' : ''}">${p.runy.length
+      ? `<button class="m-wiersz" aria-expanded="${otwarty}">${wiersz}</button>${opisRun(p).replace('<div', otwarty ? '<div' : '<div hidden')}`
+      : `<div class="m-wiersz">${wiersz}</div>`}</li>`;
+  };
+
+  const druzyny = [...grupuj(d.gracze, (p) => p.druzyna)].sort(([a, x], [b, y]) => (d.arena
+    ? x[0].miejsce - y[0].miejsce : (b === g.druzyna) - (a === g.druzyna)));
+  return `${d.arena ? '<p class="drobne">W Arenie nie ma run.</p>' : '<p class="drobne">Kliknij gracza, żeby zobaczyć nazwy jego run.</p>'}${
+    druzyny.map(([id, sklad]) => {
+      const wygrana = sklad[0].wygrana, zabojstwa = sklad.reduce((s, p) => s + p.k, 0);
+      const [, wieze, smoki, barony] = d.druzyny.find(([x]) => x === id) || [];
+      const tytul = d.arena ? `Miejsce ${sklad[0].miejsce}`
+        : g.remake ? (id === 100 ? 'Niebiescy' : 'Czerwoni') : `${wygrana ? 'Wygrana' : 'Przegrana'} drużyna`;
+      const cele = [`${zabojstwa} ${odmiana(zabojstwa, 'zabójstwo', 'zabójstwa', 'zabójstw')}`, ...(d.arena ? [] : [
+        `${wieze} ${odmiana(wieze, 'wieża', 'wieże', 'wież')}`, `${smoki} ${odmiana(smoki, 'smok', 'smoki', 'smoków')}`,
+        `${barony} ${odmiana(barony, 'baron', 'barony', 'baronów')}`])];
+      return `<section class="druzyna ${g.remake ? '' : wygrana ? 'w' : 'p'}">
+        <header><h3>${tytul}</h3><span>${cele.join(', ')}</span></header>
+        <ul>${sklad.map(gracz).join('')}</ul>
+      </section>`;
+    }).join('')}`;
+}
+
+let meczKlikniety = false, meczNr = 0;
+/** Adres #mecz/<id>/<konto> otwiera okno, dzięki temu działa przycisk Wstecz i da się wysłać link do meczu. */
+async function pokazMecz() {
+  const okno = $('#mecz');
+  const [, id, nrKonta] = location.hash.match(/^#mecz\/(\w+)\/(\d+)$/) || [];
+  const g = MECZE && S.gry.find((x) => x.mecz === id && x.konto === Number(nrKonta));
+  if (!g) {
+    meczKlikniety = false;
+    if (okno.open) okno.close();
+    return;
+  }
+  const nr = ++meczNr;
+  $('#mecz-tytul').textContent = `${znak(g)[2]}, ${konto(g.konto)?.nazwa || ''}`;
+  $('#mecz-opis').textContent = `${NAZWA_KOLEJKI[g.kolejka] || 'Inny tryb'}, ${dzien(g.start).toLowerCase()} o ${godzina(g.start)}, gra trwała ${minuty(g.czas)}`;
+  $('#mecz-tresc').innerHTML = '<p class="pusto">Wczytuję mecz</p>';
+  if (!okno.open) okno.showModal();
+  okno.scrollTop = 0;
+  let html;
+  try {
+    const [sl, odp] = await Promise.all([slowniki(), fetch(STATYCZNA ? `mecze/${id}.json` : `/api/mecz/${id}`)]);
+    if (odp.status === 404) html = '<p class="pusto">Szczegóły tego meczu jeszcze się pobierają. Zajrzyj trochę później.</p>';
+    else if (!odp.ok) throw new Error(`mecz ${id}: ${odp.status}`);
+    else {
+      const d = await odp.json();
+      html = d ? calyMecz(d, sl, g) : '<p class="pusto">Riot nie ma już szczegółów tego meczu.</p>';
+    }
+  } catch (e) {
+    console.error(e);
+    html = '<p class="pusto">Nie udało się wczytać meczu. Zamknij okno i spróbuj jeszcze raz.</p>';
+  }
+  if (nr === meczNr) $('#mecz-tresc').innerHTML = html;
 }
 
 function rysujListeKont() {
@@ -532,6 +658,24 @@ $('#f-okres').addEventListener('change', (e) => { S.fOkres = Number(e.target.val
 $('#szukaj').addEventListener('input', (e) => { S.szukaj = e.target.value; rysuj(); });
 $('#b-postacie').addEventListener('click', () => { S.ilePostaci = S.ilePostaci > ILE_POSTACI ? ILE_POSTACI : Infinity; rysuj(); });
 $('#b-gry').addEventListener('click', () => { S.ileGier += 30; rysuj(); });
+$('#gry-uwaga').hidden = !MECZE;
+addEventListener('hashchange', pokazMecz);
+$('#gry').addEventListener('click', (e) => { meczKlikniety = Boolean(e.target.closest('a.gra')); });
+$('#mecz').addEventListener('close', () => {
+  if (!location.hash.startsWith('#mecz/')) return;
+  if (meczKlikniety) history.back();
+  else history.replaceState(null, '', location.pathname + location.search);
+  meczKlikniety = false;
+});
+$('#mecz').addEventListener('click', (e) => {
+  if (e.target === $('#mecz') || e.target.closest('.m-gora button')) return $('#mecz').close();
+  const wiersz = e.target.closest('button.m-wiersz');
+  if (!wiersz) return;
+  const opis = wiersz.nextElementSibling;
+  opis.hidden = !opis.hidden;
+  wiersz.setAttribute('aria-expanded', !opis.hidden);
+});
+$('#mecz').addEventListener('error', (e) => e.target.classList?.add('brak'), true);
 $('#sortuj').addEventListener('click', (e) => {
   const s = e.target.dataset.sort;
   if (s) { S.sort = s; rysuj(); }

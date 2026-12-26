@@ -80,6 +80,7 @@
 
     <section>
       <h2>Ostatnie gry</h2>
+      <p id="gry-uwaga" class="drobne">Kliknij mecz, żeby zobaczyć obie drużyny, runy i przedmioty.</p>
       <div id="gry"></div>
       <button id="b-gry" class="wiecej" hidden>Pokaż więcej gier</button>
     </section>
@@ -90,6 +91,17 @@
 <footer>
   <p>Strona nie jest wspierana przez Riot Games i nie wyraża poglądów Riot Games ani osób związanych z tworzeniem League of Legends. League of Legends i Riot Games są znakami towarowymi Riot Games, Inc.</p>
 </footer>
+
+<dialog id="mecz" aria-labelledby="mecz-tytul">
+  <div class="m-gora">
+    <div>
+      <h2 id="mecz-tytul"></h2>
+      <p id="mecz-opis"></p>
+    </div>
+    <button class="cichy">Zamknij</button>
+  </div>
+  <div id="mecz-tresc"></div>
+</dialog>
 
 <!-- tylko lokalnie -->
 <dialog id="ustawienia" aria-labelledby="u-tytul">

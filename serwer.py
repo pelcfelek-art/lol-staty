@@ -29,6 +29,7 @@ RIOT_URL = os.environ.get("LOL_RIOT_URL", "https://{host}.api.riotgames.com")
 GIER_NA_START = 200  # ile ostatnich gier pobrać na konto
 GIER_WIECEJ = 200  # ile dokłada przycisk "Pobierz starsze"
 CO_ILE_ODSWIEZAC = 15 * 60
+ILE_SZCZEGOLOW = 1000  # ile starszych meczów uzupełnić o szczegóły w jednej rundzie
 
 # serwer gry -> (klaster dla meczów, klaster dla kont)
 SERWERY = {
@@ -84,6 +85,7 @@ CREATE TABLE IF NOT EXISTS gry (
     PRIMARY KEY (konto, mecz)
 );
 CREATE TABLE IF NOT EXISTS pominiete (mecz TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS mecze (mecz TEXT PRIMARY KEY, dane TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS czeka (
     id INTEGER PRIMARY KEY,
     nazwa TEXT NOT NULL,
@@ -271,6 +273,55 @@ def wiersz_gry(konto_id, mecz_id, info, gracz):
     )
 
 
+def szczegoly(info):
+    """Cały mecz do podglądu na stronie: obie drużyny, runy, czary i przedmioty."""
+    arena = info.get("gameMode") == "CHERRY"
+    gracze = []
+    for g in info["participants"]:
+        perki = g.get("perks") or {}
+        odlamki = perki.get("statPerks") or {}
+        runy = [
+            [s.get("style", 0), *(w.get("perk", 0) for w in s.get("selections", []))]
+            for s in perki.get("styles", [])
+        ]
+        gracze.append(
+            {
+                "druzyna": g.get("playerSubteamId" if arena else "teamId", 0) or 0,
+                "miejsce": (g.get("subteamPlacement") or 0) if arena else 0,
+                "wygrana": bool(g.get("win")),
+                "nazwa": g.get("riotIdGameName") or g.get("summonerName") or "",
+                "postac": g.get("championId", 0),
+                "poziom": g.get("champLevel", 0),
+                "k": g.get("kills", 0),
+                "d": g.get("deaths", 0),
+                "a": g.get("assists", 0),
+                "cs": g.get("totalMinionsKilled", 0) + g.get("neutralMinionsKilled", 0),
+                "zloto": g.get("goldEarned", 0),
+                "obrazenia": g.get("totalDamageDealtToChampions", 0),
+                "czary": [g.get("summoner1Id", 0), g.get("summoner2Id", 0)],
+                "przedmioty": [g.get(f"item{i}", 0) for i in range(6)],
+                "totem": g.get("item6", 0),
+                "zRoli": g.get("roleBoundItem") or 0,
+                # [styl, runa, runa...] dla głównej i pobocznej ścieżki; w Arenie run nie ma
+                "runy": [r for r in runy if r[0]],
+                "odlamki": [odlamki.get(p, 0) for p in ("offense", "flex", "defense")],
+                "augmenty": [a for i in range(1, 7) if (a := g.get(f"playerAugment{i}"))],
+            }
+        )
+    druzyny = []
+    for d in [] if arena else info.get("teams", []):
+        cele = d.get("objectives") or {}
+        ile = [cele.get(c, {}).get("kills", 0) for c in ("tower", "dragon", "baron")]
+        druzyny.append([d.get("teamId", 0), *ile])
+    wersja = ".".join(str(info.get("gameVersion", "")).split(".")[:2])
+    return {"wersja": wersja, "arena": arena, "druzyny": druzyny, "gracze": gracze}
+
+
+def zapisz_szczegoly(b, mecz_id, info):
+    dane = json.dumps(info and szczegoly(info), ensure_ascii=False, separators=(",", ":"))
+    b.execute("INSERT OR REPLACE INTO mecze VALUES (?,?)", (mecz_id, dane))
+
+
 class Pobieranie(threading.Thread):
     def __init__(self, riot):
         super().__init__(daemon=True)
@@ -339,6 +390,32 @@ class Pobieranie(threading.Thread):
                     if self.riot.stan != "ok":
                         return
                 self.zrobione += 1
+        self.uzupelnij_szczegoly()
+
+    def uzupelnij_szczegoly(self):
+        """Dociąga całe mecze do gier zapisanych, zanim strona je pokazywała."""
+        with Baza() as b:
+            brakuje = b.execute(
+                "SELECT mecz FROM gry WHERE mecz NOT IN (SELECT mecz FROM mecze)"
+                " GROUP BY mecz ORDER BY MAX(start) DESC LIMIT ?",
+                (ILE_SZCZEGOLOW,),
+            ).fetchall()
+        self.wszystkie += len(brakuje)
+        for (mecz_id,) in brakuje:
+            if self.pobudka.is_set():
+                return
+            klaster = SERWERY[mecz_id.split("_")[0].lower()][0]
+            try:
+                info = self.riot.mecz(klaster, mecz_id)["info"]
+            except BladRiota as e:
+                if self.riot.stan != "ok":
+                    return
+                if e.kod != 404:
+                    continue
+                info = None  # Riot już go nie ma, więc nie pytamy drugi raz
+            with Baza() as b:
+                zapisz_szczegoly(b, mecz_id, info)
+            self.zrobione += 1
 
     def dodaj_czekajace(self):
         """Konta wpisane bez działającego klucza dodajemy, gdy klucz się pojawi."""
@@ -432,6 +509,7 @@ class Pobieranie(threading.Thread):
                 b.execute("INSERT OR IGNORE INTO pominiete VALUES (?)", (mecz_id,))
                 return
             nasze = {w["puuid"]: w["id"] for w in b.execute("SELECT id, puuid FROM konta")}
+            zapisz_szczegoly(b, mecz_id, info)
             for gracz in info["participants"]:
                 konto_id = nasze.get(gracz.get("puuid"))
                 if konto_id:
@@ -469,6 +547,12 @@ def dane_strony():
         gry = [list(w) for w in b.execute("SELECT * FROM gry ORDER BY start DESC")]
         czeka = [dict(w) for w in b.execute("SELECT * FROM czeka ORDER BY id")]
     return {"konta": konta, "gry": gry, "czeka": czeka}
+
+
+def caly_mecz(mecz_id):
+    with Baza() as b:
+        w = b.execute("SELECT dane FROM mecze WHERE mecz = ?", (mecz_id,)).fetchone()
+    return w and w["dane"].encode("utf-8")
 
 
 def strona_dla_gosci(tryb):
@@ -563,6 +647,7 @@ def usun_konto(riot, pobieranie, cialo):
     tabela = "czeka" if cialo.get("czeka") else "konta"
     with Baza() as b:
         b.execute(f"DELETE FROM {tabela} WHERE id = ?", (int(cialo["id"]),))
+        b.execute("DELETE FROM mecze WHERE mecz NOT IN (SELECT mecz FROM gry)")
     pobieranie.zmiana()
     pobieranie.pobudka.set()
 
@@ -649,6 +734,8 @@ class Obsluga(BaseHTTPRequestHandler):
             )
         elif sciezka == "/api/dane":
             self.wyslij(200, dane_strony())
+        elif sciezka.startswith("/api/mecz/") and (m := caly_mecz(sciezka[10:])):
+            self.wyslij(200, m)
         else:
             self.wyslij(404, {"blad": "Nie ma takiej strony."})
 

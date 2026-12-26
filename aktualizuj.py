@@ -14,12 +14,16 @@ from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parent
 PLIK_DANYCH = FOLDER / "dane.json"
+MECZE = FOLDER / "mecze"  # jeden plik na mecz, strona wczytuje go po kliknięciu
 SITE = FOLDER / "_site"
 DOBA = 24 * 60 * 60 * 1000
 
 # serwer.py trzyma dane w bazie; tutaj baza jest tymczasowa, a trwały jest dane.json.
 os.environ["LOL_DANE"] = tempfile.mkdtemp(prefix="lol-")
 import serwer  # noqa: E402
+
+# Starsze mecze uzupełniamy partiami, żeby nowe gry nie czekały na koniec.
+serwer.ILE_SZCZEGOLOW = 250
 
 
 def wczytaj():
@@ -71,6 +75,10 @@ def do_bazy(dane, wpisy):
             [g for g in dane["gry"] if g[0] in ids],
         )
         b.executemany("INSERT INTO pominiete VALUES (?)", [(m,) for m in dane["pominiete"]])
+        for mecz in {g[1] for g in dane["gry"] if g[0] in ids}:
+            plik = MECZE / f"{mecz}.json"
+            if plik.exists():
+                b.execute("INSERT INTO mecze VALUES (?,?)", (mecz, plik.read_text("utf-8")))
     return {k["id"]: k["wpis"] for k in zostaja}
 
 
@@ -118,6 +126,22 @@ def z_bazy(wpis_konta):
     return {"pominiete": pominiete, "konta": dane["konta"], "gry": gry}
 
 
+def zapisz_mecze():
+    """Dopisuje pliki nowych meczów i kasuje te, których gier już nie ma na stronie."""
+    MECZE.mkdir(exist_ok=True)
+    with serwer.Baza() as b:
+        mecze = dict(tuple(w) for w in b.execute("SELECT mecz, dane FROM mecze"))
+        ile = b.execute("SELECT COUNT(DISTINCT mecz) FROM gry").fetchone()[0]
+    for plik in MECZE.glob("*.json"):
+        if plik.stem not in mecze:
+            plik.unlink()
+    for mecz, dane in mecze.items():
+        plik = MECZE / f"{mecz}.json"
+        if not plik.exists():
+            plik.write_text(dane, "utf-8")
+    print(f"Całe mecze: {len(mecze)} z {ile}")
+
+
 def zbuduj_strone(dane):
     shutil.rmtree(SITE, ignore_errors=True)
     SITE.mkdir()
@@ -132,6 +156,7 @@ def zbuduj_strone(dane):
     html = html.replace("<title>", '<meta name="robots" content="noindex">\n<title>', 1)
     (SITE / "index.html").write_text(html, "utf-8")
     zapisz(SITE / "dane.json", dane)
+    shutil.copytree(MECZE, SITE / "mecze")
 
 
 def main():
@@ -156,6 +181,7 @@ def main():
     odswiezone = teraz if udane else stare["odswiezone"]
     if zmiana or (udane and dawno):
         zapisz(PLIK_DANYCH, {"odswiezone": odswiezone, **nowe})
+    zapisz_mecze()
     zbuduj_strone({"odswiezone": odswiezone, **nowe})
     print(f"Konta: {len(nowe['konta'])}, gry: {len(nowe['gry'])}, odświeżono: {udane}")
 

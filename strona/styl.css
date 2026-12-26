@@ -267,3 +267,67 @@ footer p { max-width: 90ch; margin-inline: auto; text-align: center; }
   .kolumna .gra .ile small, .kolumna .gra .tryb { display: none; }
   .kolumna .gra .godz { font-size: 14px; }
 }
+
+/* okno z całym meczem */
+#gry-uwaga { margin: -10px 0 18px; }
+a.gra { color: inherit; text-decoration: none; }
+a.gra:hover { filter: brightness(1.2); }
+body:has(dialog[open]) { overflow: hidden; }
+#mecz { width: min(1180px, calc(100vw - 32px)); padding: 0; background: var(--tlo); container-type: inline-size; }
+.m-gora { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; background: var(--karta); }
+.m-gora h2 { font-size: 28px; color: var(--tekst); }
+.m-gora p { color: var(--cichy); font-size: 15px; margin-top: 4px; }
+.m-gora button { flex: none; }
+#mecz-tresc { display: grid; gap: 18px; padding: 16px 20px 24px; }
+.druzyna header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 8px; }
+.druzyna h3 { font-size: 22px; font-weight: 700; }
+.druzyna header span { color: var(--cichy); font-size: 15px; }
+.druzyna > ul { display: grid; gap: 5px; }
+.druzyna > ul > li { border-radius: 10px; background: var(--karta); }
+.druzyna.w > ul > li { background: #173a66; }
+.druzyna.p > ul > li { background: #4a2338; }
+.druzyna > ul > .nasz { box-shadow: inset 0 0 0 2px var(--zloto); }
+.m-wiersz { display: grid; grid-template-columns: 48px 22px minmax(0, 1fr) 192px 92px 104px 104px 264px; align-items: center; gap: 8px 12px; width: 100%; padding: 8px 12px; border: 0; border-radius: 10px; background: none; color: inherit; font-weight: 400; text-align: left; }
+button.m-wiersz:hover { background: rgb(255 255 255 / .07); }
+.m-wiersz b { display: block; font-weight: 700; line-height: 1.25; }
+.m-wiersz small { display: block; color: #cbd5e6; font-size: 13px; line-height: 1.3; }
+.m-wiersz .kda { font: 700 19px/1.2 var(--tytuly); font-stretch: 88%; }
+.m-postac { position: relative; }
+.m-postac img { display: block; width: 48px; height: 48px; border-radius: 8px; }
+.m-postac i { position: absolute; right: -5px; bottom: -5px; padding: 0 5px; border-radius: 6px; background: var(--ciemny); font: 700 12px/18px Figtree, sans-serif; }
+.m-czary { display: grid; gap: 3px; }
+.m-czary > * { display: block; width: 22px; height: 22px; border-radius: 5px; background: rgb(10 20 40 / .5); }
+.m-kto b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nasz .m-kto b { color: var(--zloto); }
+.m-runy, .m-runy span, .m-przedmioty { display: flex; align-items: center; gap: 3px; }
+.m-runy { gap: 9px; }
+.m-runy img, .m-opis img { width: 25px; height: 25px; border-radius: 50%; background: rgb(10 20 40 / .6); }
+.m-runy .klucz { width: 38px; height: 38px; }
+.m-obr i { display: block; height: 6px; margin: 2px 0; border-radius: 3px; background: var(--zloto); }
+.m-liczby { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.m-przedmioty > * { display: block; flex: none; width: 30px; height: 30px; border-radius: 6px; background: rgb(10 20 40 / .5); }
+#mecz img.brak { visibility: hidden; }
+.m-opis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px 24px; padding: 8px 14px 16px; }
+.m-opis h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 700 17px/1.2 var(--tytuly); font-stretch: 88%; color: var(--zloto); }
+.m-opis h4 img { width: 22px; height: 22px; background: none; }
+.m-opis ul { display: grid; gap: 6px; }
+.m-opis li { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.m-opis li img { width: 30px; height: 30px; flex: none; }
+.m-opis li .klucz { width: 40px; height: 40px; }
+@container (max-width: 1040px) {
+  .m-wiersz { grid-template-columns: 48px 22px minmax(0, 1fr) 92px 104px 104px; }
+  .m-runy { order: 1; grid-column: 1 / 4; }
+  .m-przedmioty { order: 2; grid-column: 4 / -1; justify-content: end; }
+}
+@container (max-width: 660px) {
+  .m-wiersz { grid-template-columns: 44px 22px minmax(0, 1fr) 100px; gap: 8px 10px; padding: 10px; }
+  .m-postac img { width: 44px; height: 44px; }
+  .m-liczby { order: 1; }
+  .m-przedmioty { order: 2; grid-column: 1 / 4; justify-content: start; flex-wrap: wrap; gap: 2px; }
+  .m-przedmioty > * { width: 26px; height: 26px; }
+  .m-obr { order: 3; }
+}
+@media (max-width: 640px) {
+  #mecz { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  .m-gora, #mecz-tresc { padding-inline: 12px; }
+}
