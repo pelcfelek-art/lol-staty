@@ -4,6 +4,7 @@ Odpala to GitHub Actions co kwadrans (.github/workflows/strona.yml).
 Klucz Riot API bierze ze zmiennej RIOT_KLUCZ, czyli z sekretu repozytorium.
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -120,9 +121,14 @@ def z_bazy(wpis_konta):
 def zbuduj_strone(dane):
     shutil.rmtree(SITE, ignore_errors=True)
     SITE.mkdir()
+    html = serwer.strona_dla_gosci("github")
+    # Wersja w adresie, żeby przeglądarka nie łączyła starego układu z nowym kodem.
     for plik in ("styl.css", "app.js"):
         shutil.copy(FOLDER / "strona" / plik, SITE)
-    html = serwer.strona_dla_gosci("github")
+        wersja = hashlib.sha256((SITE / plik).read_bytes()).hexdigest()[:8]
+        if html.count(f'"{plik}"') != 1:
+            raise SystemExit(f"index.html nie wczytuje {plik} tak, jak się spodziewam.")
+        html = html.replace(f'"{plik}"', f'"{plik}?v={wersja}"')
     html = html.replace("<title>", '<meta name="robots" content="noindex">\n<title>', 1)
     (SITE / "index.html").write_text(html, "utf-8")
     zapisz(SITE / "dane.json", dane)

@@ -469,7 +469,7 @@ async function odswiezJakoGosc() {
   b.classList.remove('pracuje');
   powiedz(nowe == null ? 'Nie udało się odświeżyć. Spróbuj za chwilę.'
     : nowe ? `Doszło: ${ileGier(nowe)}`
-    : `Masz najnowsze dane, sprawdzone ${temu(S.odswiezone)}`);
+    : `Nie ma nowych gier, sprawdzone ${temu(S.odswiezone)}`);
 }
 
 async function wczytajPostacie() {
